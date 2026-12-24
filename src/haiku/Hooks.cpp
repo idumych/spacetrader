@@ -13,6 +13,7 @@
 
 #include <string>
 
+#include "DumpCargoDialog.h"
 #include "EncounterView.h"
 #include "FormDialog.h"
 #include "Messages.h"
@@ -109,6 +110,9 @@ int
 ui_do_dialog(FormPtr form)
 {
 	UpdateWindows();
+	// The one dialog with its own event handler in the original
+	if (form->resource->id == DumpCargoForm)
+		return DoDumpCargoDialog();
 	return (new FormDialog(form))->Go();
 }
 
