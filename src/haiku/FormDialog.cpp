@@ -22,6 +22,29 @@
 
 static const uint32 kMsgButton = 'fbtn';
 
+BString
+SentenceCase(const char* label)
+{
+	static const char* const kNames[] = { "Ahab", "Conrad", "Huie", "Marie", "Celeste",
+		"Morgan's", "Wild", "OK", "I", "I'm" };
+	std::string text = label != NULL ? label : "";
+	bool first = true;
+	for (size_t i = 0; i < text.size(); i++) {
+		if (text[i] < 'A' || text[i] > 'Z' || (i > 0 && text[i - 1] != ' '))
+			continue;
+		size_t end = text.find_first_of(" ,.!?", i);
+		std::string word = text.substr(i, end == std::string::npos ? std::string::npos : end - i);
+		bool keep = first || (word.size() > 1 && word[1] >= 'A' && word[1] <= 'Z');
+		for (const char* name : kNames)
+			keep |= word == name;
+		if (!keep)
+			text[i] = text[i] - 'A' + 'a';
+		first = false;
+	}
+	return BString(text.c_str());
+}
+
+
 void
 WaitKeepingWindowDrawn(sem_id sem)
 {
@@ -44,7 +67,7 @@ FormDialog::FormDialog(FormPtr form)
 	fCancelButton(form->resource->defaultButton)
 {
 	memset(fViews, 0, sizeof(fViews));
-	SetTitle(form->title != NULL ? form->title : form->resource->title);
+	SetTitle(SentenceCase(form->title != NULL ? form->title : form->resource->title));
 	_Build();
 }
 
@@ -173,7 +196,8 @@ FormDialog::_Build()
 				}
 				case kObjCheckbox:
 				{
-					BCheckBox* box = new BCheckBox("check", FormObjectText(fForm, i), NULL);
+					BCheckBox* box = new BCheckBox("check",
+						SentenceCase(FormObjectText(fForm, i)), NULL);
 					box->SetValue(fForm->value[i] ? B_CONTROL_ON : B_CONTROL_OFF);
 					view = box;
 					break;
@@ -210,7 +234,7 @@ FormDialog::_Build()
 		int i = *it;
 		BMessage* message = new BMessage(kMsgButton);
 		message->AddInt32("id", res->objects[i].id);
-		BButton* button = new BButton("button", FormObjectText(fForm, i), message);
+		BButton* button = new BButton("button", SentenceCase(FormObjectText(fForm, i)), message);
 		buttonRow->AddView(button);
 		if (it == buttons.rend() - 1)
 			SetDefaultButton(button);

@@ -5,6 +5,7 @@
 #ifndef FORM_DIALOG_H
 #define FORM_DIALOG_H
 
+#include <String.h>
 #include <Window.h>
 
 #include "Game.h"
@@ -31,6 +32,10 @@ private:
 			int			fCancelButton;
 			BView*		fViews[MAX_FORM_OBJECTS];
 };
+
+// The Palm's Title Case labels in Haiku's sentence case ("Forget It" ->
+// "Forget it"), leaving the game's proper names alone
+BString SentenceCase(const char* label);
 
 // Waits for the semaphore, keeping the calling window drawn (as BAlert::Go)
 void WaitKeepingWindowDrawn(sem_id sem);

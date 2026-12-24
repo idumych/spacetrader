@@ -72,8 +72,13 @@ ui_alert(int alertId, const char* s1, const char* s2, const char* s3)
 		type = B_STOP_ALERT;
 
 	std::string message = Substitute(alert->message, s1, s2, s3);
-	BAlert* box = new BAlert(alert->title, message.c_str(), alert->buttons[0],
-		alert->buttons[1], alert->buttons[2], B_WIDTH_AS_USUAL, B_EVEN_SPACING, type);
+	BString buttons[3];
+	for (int i = 0; i < alert->buttonCount && i < 3; i++)
+		buttons[i] = SentenceCase(alert->buttons[i]);
+	BAlert* box = new BAlert(alert->title, message.c_str(), buttons[0].String(),
+		alert->buttonCount > 1 ? buttons[1].String() : NULL,
+		alert->buttonCount > 2 ? buttons[2].String() : NULL, B_WIDTH_AS_USUAL,
+		B_EVEN_SPACING, type);
 	if (alert->buttonCount > 1)
 		box->SetShortcut(alert->buttonCount - 1, B_ESCAPE);
 	return box->Go();
