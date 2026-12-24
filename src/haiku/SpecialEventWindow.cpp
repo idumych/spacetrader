@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "FormDialog.h"
 #include "Hooks.h"
 #include "Screens.h"
 #include "Game.h"
@@ -15,7 +16,7 @@ namespace {
 
 const uint32 kMsgAnswer = 'answ';	// "id": a SpecialEvent*Button
 
-class SpecialEventWindow : public BWindow {
+class SpecialEventWindow : public BWindow, public OverWindow {
 public:
 						SpecialEventWindow(BWindow* parent, const char* title,
 							const char* text, bool justAMessage);
@@ -43,7 +44,7 @@ AnswerButton(const char* label, int id)
 SpecialEventWindow::SpecialEventWindow(BWindow* parent, const char* title, const char* text,
 		bool justAMessage)
 	:
-	BWindow(BRect(0, 0, 100, 100), title, B_TITLED_WINDOW_LOOK, B_MODAL_APP_WINDOW_FEEL,
+	BWindow(BRect(0, 0, 100, 100), title, B_TITLED_WINDOW_LOOK, B_NORMAL_WINDOW_FEEL,
 		B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE | B_NOT_RESIZABLE | B_AUTO_UPDATE_SIZE_LIMITS
 			| B_CLOSE_ON_ESCAPE),
 	fDismissButton(justAMessage ? SpecialEventOKButton : SpecialEventNoButton)
@@ -136,7 +137,7 @@ ShowSpecialEvent(BWindow* parent)
 			return;
 		}
 		const SPECIALEVENT& event = SpecialEvent[CURSYSTEM.Special];
-		title = event.Title;
+		title = SentenceCase(event.Title).String();
 		text = FindString(event.QuestStringID);
 		for (char& c : text) {
 			if (c == '\r')

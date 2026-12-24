@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "Hooks.h"
 #include "Game.h"
 
 static const uint32 kMsgButton = 'fbtn';
@@ -42,6 +43,20 @@ SentenceCase(const char* label)
 		first = false;
 	}
 	return BString(text.c_str());
+}
+
+
+void
+StayAboveCaller(BWindow* dialog)
+{
+	BWindow* caller = dynamic_cast<BWindow*>(BLooper::LooperForThread(find_thread(NULL)));
+	if (caller == NULL || caller == dialog || !dialog->Lock())
+		return;
+	dialog->SetFeel(B_MODAL_SUBSET_WINDOW_FEEL);
+	dialog->AddToSubset(caller);
+	if (gMainWindowPointer != NULL && gMainWindowPointer != caller)
+		dialog->AddToSubset(gMainWindowPointer);
+	dialog->Unlock();
 }
 
 
@@ -215,8 +230,6 @@ FormDialog::_Build()
 					field->TextView()->SetMaxBytes(o.maxChars);
 					float width = be_plain_font->StringWidth("0") * (std::max(o.maxChars, 4) + 2);
 					field->TextView()->SetExplicitMinSize(BSize(width, B_SIZE_UNSET));
-					if (fForm->focus == o.id)
-						field->MakeFocus(true);
 					view = field;
 					break;
 				}
@@ -224,6 +237,9 @@ FormDialog::_Build()
 			if (view != NULL) {
 				fViews[i] = view;
 				grid->AddView(view, column, gridRow, span, 1);
+				// Only an attached view can take the focus
+				if (o.kind == kObjField && fForm->focus == o.id)
+					view->MakeFocus(true);
 			}
 		}
 		gridRow++;
@@ -286,6 +302,7 @@ int
 FormDialog::Go()
 {
 	CenterOnScreen();
+	StayAboveCaller(this);
 	Show();
 	WaitKeepingWindowDrawn(fDone);
 	int result = fResult;

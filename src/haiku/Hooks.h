@@ -13,6 +13,8 @@ typedef BAutolock CoreLocker;
 
 // Where ui_goto_form sends kMsgShowForm
 extern BMessenger gMainWindow;
+class BWindow;
+extern BWindow* gMainWindowPointer;
 
 class EncounterView;
 // The encounter view that animates ui_shot, while an encounter is shown
@@ -24,6 +26,13 @@ class GameWindow {
 public:
 	virtual			~GameWindow() {}
 	virtual	void	UpdateFromGame() = 0;
+};
+
+// A screen the game opens over the main window (an encounter, the new
+// commander…): while one is open the main window takes no input
+class OverWindow {
+public:
+	virtual			~OverWindow() {}
 };
 
 #endif

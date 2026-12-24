@@ -37,6 +37,10 @@ private:
 // "Forget it"), leaving the game's proper names alone
 BString SentenceCase(const char* label);
 
+// Makes a dialog modal to the window whose thread opens it and to the main
+// window, so clicking either can't bury it
+void StayAboveCaller(BWindow* dialog);
+
 // Waits for the semaphore, keeping the calling window drawn (as BAlert::Go)
 void WaitKeepingWindowDrawn(sem_id sem);
 

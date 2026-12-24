@@ -214,7 +214,7 @@ WriteNewspaper()
 }
 
 
-class NewspaperWindow : public BWindow {
+class NewspaperWindow : public BWindow, public OverWindow {
 public:
 						NewspaperWindow(BWindow* parent, const Newspaper& paper);
 
@@ -229,7 +229,7 @@ private:
 NewspaperWindow::NewspaperWindow(BWindow* parent, const Newspaper& paper)
 	:
 	BWindow(BRect(0, 0, 100, 100), paper.masthead.c_str(), B_TITLED_WINDOW_LOOK,
-		B_MODAL_APP_WINDOW_FEEL, B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE | B_NOT_RESIZABLE
+		B_NORMAL_WINDOW_FEEL, B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE | B_NOT_RESIZABLE
 			| B_AUTO_UPDATE_SIZE_LIMITS | B_CLOSE_ON_ESCAPE)
 {
 	BStringView* masthead = new BStringView("masthead", paper.masthead.c_str());

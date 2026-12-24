@@ -38,7 +38,7 @@ Heading(const char* text, bool right = true)
 }
 
 
-class PlunderWindow : public BWindow, public GameWindow {
+class PlunderWindow : public BWindow, public OverWindow, public GameWindow {
 public:
 						PlunderWindow(BWindow* parent);
 
@@ -61,7 +61,7 @@ private:
 PlunderWindow::PlunderWindow(BWindow* parent)
 	:
 	BWindow(BRect(0, 0, 100, 100), FindForm(PlunderForm)->title, B_TITLED_WINDOW_LOOK,
-		B_MODAL_APP_WINDOW_FEEL, B_NOT_CLOSABLE | B_NOT_RESIZABLE | B_NOT_ZOOMABLE
+		B_NORMAL_WINDOW_FEEL, B_NOT_CLOSABLE | B_NOT_RESIZABLE | B_NOT_ZOOMABLE
 			| B_NOT_MINIMIZABLE | B_AUTO_UPDATE_SIZE_LIMITS)
 {
 	fBays = Cell("", false);

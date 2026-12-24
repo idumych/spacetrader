@@ -175,6 +175,19 @@ void
 EncounterView::_DrawShip(bool commander)
 {
 	BRect frame = _ShipFrame(commander);
+	if ((commander ? Ship.Hull : Opponent.Hull) <= 0) {
+		// Destroyed: what's left is a fading fireball
+		BPoint center(frame.left + frame.Width() / 2, frame.top + frame.Height() / 2);
+		float r = frame.Height() * 0.55f;
+		SetDrawingMode(B_OP_ALPHA);
+		BGradientRadial fire(center, r);
+		fire.AddColor(make_color(255, 240, 180, 220), 0);
+		fire.AddColor(make_color(255, 130, 40, 170), 110);
+		fire.AddColor(make_color(120, 30, 10, 0), 255);
+		FillEllipse(center, r * 1.3f, r, fire);
+		SetDrawingMode(B_OP_COPY);
+		return;
+	}
 	int type = commander ? Ship.Type : Opponent.Type;
 	DrawShip(this, frame, type, commander ? kShipCommander : OpponentColors(), !commander,
 		1 - HullFraction(commander));

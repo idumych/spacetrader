@@ -11,6 +11,7 @@
 #include <StringView.h>
 #include <TabView.h>
 
+#include <stdio.h>
 #include <string>
 
 #include "ChartView.h"
@@ -352,6 +353,40 @@ MainWindow::MessageReceived(BMessage* message)
 		default:
 			BWindow::MessageReceived(message);
 	}
+}
+
+
+BWindow*
+MainWindow::_OpenOverWindow() const
+{
+	for (int32 i = 0; BWindow* window = be_app->WindowAt(i); i++) {
+		if (window != this && !window->IsHidden() && dynamic_cast<OverWindow*>(window) != NULL)
+			return window;
+	}
+	return NULL;
+}
+
+
+// While the game shows a screen over this window, as the Palm showed one
+// form at a time, clicks and keys here go to that screen instead
+void
+MainWindow::DispatchMessage(BMessage* message, BHandler* target)
+{
+	switch (message->what) {
+		case B_MOUSE_DOWN:
+		case B_KEY_DOWN:
+		case B_UNMAPPED_KEY_DOWN:
+		case B_MOUSE_WHEEL_CHANGED:
+			if (BWindow* over = _OpenOverWindow()) {
+				BMessage activate(B_SET_PROPERTY);
+				activate.AddSpecifier("Active");
+				activate.AddBool("data", true);
+				BMessenger(over).SendMessage(&activate);
+				return;
+			}
+			break;
+	}
+	BWindow::DispatchMessage(message, target);
 }
 
 

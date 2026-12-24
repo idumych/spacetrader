@@ -65,6 +65,7 @@ public:
 		BRect frame = LoadWindowFrame(BRect(60, 60, 1160, 720));
 		MainWindow* window = new MainWindow(frame);
 		gMainWindow = BMessenger(window);
+		gMainWindowPointer = window;
 		window->Show();
 		// Load the game saved on quit; it says which screen to show
 		CoreLocker lock(gCoreLock);

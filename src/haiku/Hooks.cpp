@@ -21,6 +21,7 @@
 
 BLocker gCoreLock("game core");
 BMessenger gMainWindow;
+BWindow* gMainWindowPointer = NULL;
 EncounterView* gEncounterView = NULL;
 
 
@@ -81,6 +82,7 @@ ui_alert(int alertId, const char* s1, const char* s2, const char* s3)
 		B_EVEN_SPACING, type);
 	if (alert->buttonCount > 1)
 		box->SetShortcut(alert->buttonCount - 1, B_ESCAPE);
+	StayAboveCaller(box);
 	return box->Go();
 }
 

@@ -46,7 +46,7 @@ private:
 };
 
 
-class GameOverWindow : public BWindow {
+class GameOverWindow : public BWindow, public OverWindow {
 public:
 						GameOverWindow(BWindow* parent, int formId, int shipType);
 
@@ -63,7 +63,7 @@ private:
 GameOverWindow::GameOverWindow(BWindow* parent, int formId, int shipType)
 	:
 	BWindow(BRect(0, 0, 100, 100), "Game over", B_TITLED_WINDOW_LOOK,
-		B_MODAL_APP_WINDOW_FEEL, B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE | B_NOT_RESIZABLE
+		B_NORMAL_WINDOW_FEEL, B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE | B_NOT_RESIZABLE
 			| B_AUTO_UPDATE_SIZE_LIMITS | B_CLOSE_ON_ESCAPE)
 {
 	// The three wrappers of RetireDestroyedUtopiaFormHandleEvent

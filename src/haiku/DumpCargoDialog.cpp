@@ -160,6 +160,7 @@ int
 DumpCargoDialog::Go()
 {
 	CenterOnScreen();
+	StayAboveCaller(this);
 	Show();
 	for (;;) {
 		WaitKeepingWindowDrawn(fChosen);

@@ -175,13 +175,15 @@ CommanderPanel::CommanderPanel()
 	BView* quests = new BView("Quests", 0);
 	BLayoutBuilder::Group<>(quests, B_VERTICAL)
 		.SetInsets(B_USE_WINDOW_INSETS)
-		.Add(fQuests);
+		.Add(fQuests)
+		.AddGlue();
 
 	fCargo = TextList();
 	BView* cargo = new BView("Special cargo", 0);
 	BLayoutBuilder::Group<>(cargo, B_VERTICAL)
 		.SetInsets(B_USE_WINDOW_INSETS)
-		.Add(fCargo);
+		.Add(fCargo)
+		.AddGlue();
 
 	fTabs = new BTabView("commander tabs", B_WIDTH_FROM_LABEL);
 	fTabs->SetBorder(B_NO_BORDER);
@@ -266,7 +268,13 @@ CommanderPanel::_ShowShip()
 	{
 		OffscreenForm form(CurrentShipForm);
 		DrawCurrentShipForm();
-		for (const ScreenTextItem& item : form.Text()) {
+		// The original draws the headings first and their values after
+		std::vector<ScreenTextItem> items = form.Text();
+		std::stable_sort(items.begin(), items.end(),
+			[](const ScreenTextItem& a, const ScreenTextItem& b) {
+				return a.y != b.y ? a.y < b.y : a.x < b.x;
+			});
+		for (const ScreenTextItem& item : items) {
 			std::string text = item.text;
 			while (!text.empty() && text.back() == ' ')
 				text.pop_back();
@@ -300,8 +308,15 @@ CommanderPanel::_ShowList(BTextView* view, int formId, void (*draw)(void), int g
 	OffscreenForm form(formId);
 	draw();
 	std::string text = Join(Paragraphs(form.Text(), gap));
-	if (text != view->Text())
-		view->SetText(text.c_str());
+	if (text == view->Text())
+		return;
+	view->SetText(text.c_str());
+	// As tall as its text, so it starts at the top instead of the middle
+	float left, top, right, bottom;
+	view->GetInsets(&left, &top, &right, &bottom);
+	view->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED,
+		view->TextHeight(0, view->CountLines()) + top + bottom));
+	view->InvalidateLayout();
 }
 
 }	// namespace

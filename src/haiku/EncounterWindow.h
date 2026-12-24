@@ -12,7 +12,7 @@ class BMessageRunner;
 class BTextView;
 class EncounterView;
 
-class EncounterWindow : public BWindow, public GameWindow {
+class EncounterWindow : public BWindow, public OverWindow, public GameWindow {
 public:
 						EncounterWindow(BWindow* parent);
 	virtual				~EncounterWindow();

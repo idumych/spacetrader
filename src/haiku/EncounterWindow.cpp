@@ -8,6 +8,7 @@
 #include <TextView.h>
 
 #include <algorithm>
+#include <stdio.h>
 #include <string>
 #include <vector>
 
@@ -22,7 +23,7 @@ static const bigtime_t kAutoRoundDelay = 900000;
 EncounterWindow::EncounterWindow(BWindow* parent)
 	:
 	BWindow(BRect(0, 0, 560, 440), "Encounter", B_TITLED_WINDOW_LOOK,
-		B_MODAL_APP_WINDOW_FEEL, B_NOT_CLOSABLE | B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE
+		B_NORMAL_WINDOW_FEEL, B_NOT_CLOSABLE | B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE
 			| B_AUTO_UPDATE_SIZE_LIMITS),
 	fAutoRound(NULL),
 	fActing(false)
