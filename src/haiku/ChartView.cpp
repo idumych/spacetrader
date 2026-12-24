@@ -1,9 +1,8 @@
 #include "ChartView.h"
 
-#include <Button.h>
+#include <GradientLinear.h>
 #include <GradientRadial.h>
 #include <LayoutBuilder.h>
-#include <StringView.h>
 #include <Window.h>
 
 #include <math.h>
@@ -14,7 +13,64 @@
 #include "Messages.h"
 #include "Game.h"
 
-static const float kMargin = 14;
+using namespace Skin;
+
+namespace {
+
+// The bezel round the screen, and the space round the galaxy on it
+const float kBezel = 18;
+const float kMargin = 12;
+
+
+rgb_color
+Rgb(uint8 r, uint8 g, uint8 b, uint8 a = 255)
+{
+	return make_color(r, g, b, a);
+}
+
+
+// A circle of short dashes (StrokeEllipse has no dash pattern)
+void
+DashedCircle(BView* view, BPoint center, float radius, float dash, float gap)
+{
+	if (radius <= 0)
+		return;
+	float step = (dash + gap) / radius * 180 / M_PI;
+	float arc = dash / radius * 180 / M_PI;
+	for (float a = 0; a < 360 - step / 2; a += step)
+		view->StrokeArc(center, radius, radius, a, arc);
+}
+
+
+void
+DashedLine(BView* view, BPoint from, BPoint to, float dash, float gap)
+{
+	BPoint d = to - from;
+	float length = sqrtf(d.x * d.x + d.y * d.y);
+	if (length < 1)
+		return;
+	BPoint unit(d.x / length, d.y / length);
+	for (float s = 0; s < length; s += dash + gap) {
+		float e = std::min(s + dash, length);
+		view->StrokeLine(from + BPoint(unit.x * s, unit.y * s), from + BPoint(unit.x * e, unit.y * e));
+	}
+}
+
+
+int
+WormholeExit(int i)
+{
+	return Wormhole[i < MAXWORMHOLE - 1 ? i + 1 : 0];
+}
+
+
+bool
+Playing()
+{
+	return NameCommander[0] != '\0' && CurForm != MainForm;
+}
+
+}	// namespace
 
 
 ChartView::ChartView()
@@ -29,34 +85,54 @@ ChartView::ChartView()
 BSize
 ChartView::MinSize()
 {
-	return BSize(GALAXYWIDTH * 3.3f + 2 * kMargin, GALAXYHEIGHT * 3.3f + 2 * kMargin);
+	float frame = 2 * Px(kBezel + kMargin);
+	return BSize(ceilf(GALAXYWIDTH * 2.25f * Scale() + frame),
+		ceilf(GALAXYHEIGHT * 2.25f * Scale() + frame));
+}
+
+
+BSize
+ChartView::MaxSize()
+{
+	return BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED);
 }
 
 
 BSize
 ChartView::PreferredSize()
 {
-	return BSize(GALAXYWIDTH * 4 + 2 * kMargin, GALAXYHEIGHT * 4 + 2 * kMargin);
+	float frame = 2 * Px(kBezel + kMargin);
+	return BSize(ceilf(GALAXYWIDTH * 2.6f * Scale() + frame),
+		ceilf(GALAXYHEIGHT * 2.95f * Scale() + frame));
 }
 
 
-// The galaxy keeps its shape, centred in the view
+BRect
+ChartView::_Screen() const
+{
+	BRect screen = Bounds().InsetByCopy(Px(kBezel), Px(kBezel));
+	screen.bottom -= Px(3);		// the bezel's shadow
+	return screen;
+}
+
+
+float
+ChartView::_Scale() const
+{
+	BRect galaxy = _Screen().InsetByCopy(Px(kMargin), Px(kMargin));
+	return std::min(galaxy.Width() / GALAXYWIDTH, galaxy.Height() / GALAXYHEIGHT);
+}
+
+
+// The galaxy keeps its shape, centred on the screen
 BPoint
 ChartView::_Place(int system) const
 {
-	BRect bounds = Bounds().InsetByCopy(kMargin, kMargin);
-	float scale = std::min(bounds.Width() / GALAXYWIDTH, bounds.Height() / GALAXYHEIGHT);
-	float left = bounds.left + (bounds.Width() - GALAXYWIDTH * scale) / 2;
-	float top = bounds.top + (bounds.Height() - GALAXYHEIGHT * scale) / 2;
+	BRect galaxy = _Screen().InsetByCopy(Px(kMargin), Px(kMargin));
+	float scale = _Scale();
+	float left = galaxy.left + (galaxy.Width() - GALAXYWIDTH * scale) / 2;
+	float top = galaxy.top + (galaxy.Height() - GALAXYHEIGHT * scale) / 2;
 	return BPoint(left + SolarSystem[system].X * scale, top + SolarSystem[system].Y * scale);
-}
-
-
-static float
-ChartScale(BRect bounds)
-{
-	bounds.InsetBy(kMargin, kMargin);
-	return std::min(bounds.Width() / GALAXYWIDTH, bounds.Height() / GALAXYHEIGHT);
 }
 
 
@@ -64,7 +140,7 @@ int
 ChartView::_SystemAt(BPoint where) const
 {
 	int best = -1;
-	float bestDistance = 12 * 12;
+	float bestDistance = Px(12) * Px(12);
 	for (int i = 0; i < MAXSOLARSYSTEM; i++) {
 		BPoint p = _Place(i);
 		float d = (p.x - where.x) * (p.x - where.x) + (p.y - where.y) * (p.y - where.y);
@@ -77,99 +153,263 @@ ChartView::_SystemAt(BPoint where) const
 }
 
 
-static int
-WormholeExit(int i)
+void
+ChartView::Draw(BRect updateRect)
 {
-	return Wormhole[i < MAXWORMHOLE - 1 ? i + 1 : 0];
+	DrawBackground(this, updateRect);
+	BRect bounds = Bounds();
+	DrawSteel(this, bounds, Px(14));
+	BRect screen = _Screen();
+
+	// The screen: deep blue glass with two nebulae
+	PushState();
+	SetDrawingMode(B_OP_ALPHA);
+	SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+	float radius = Px(18);
+	SetHighColor(255, 255, 255, 120);
+	StrokeLine(BPoint(screen.left + radius, screen.bottom + 1),
+		BPoint(screen.right - radius, screen.bottom + 1));
+	SetHighColor(0, 0, 0);
+	FillRoundRect(screen, radius, radius);
+	BRect glass = screen.InsetByCopy(1, 1);
+	float w = glass.Width(), h = glass.Height();
+	BGradientRadial deep(BPoint(glass.left + w * 0.5f, glass.top + h * 0.45f), std::max(w, h) * 0.62f);
+	deep.AddColor(Rgb(0x0e, 0x2f, 0x48), 0);
+	deep.AddColor(Rgb(0x07, 0x18, 0x27), 153);
+	deep.AddColor(Rgb(0x02, 0x07, 0x0e), 255);
+	FillRoundRect(glass, radius - 1, radius - 1, deep);
+	BGradientRadial magenta(BPoint(glass.left + w * 0.28f, glass.top + h * 0.62f), w * 0.36f);
+	magenta.AddColor(Rgb(150, 60, 200, 72), 0);
+	magenta.AddColor(Rgb(150, 60, 200, 0), 255);
+	FillRoundRect(glass, radius - 1, radius - 1, magenta);
+	BGradientRadial teal(BPoint(glass.left + w * 0.75f, glass.top + h * 0.25f), w * 0.3f);
+	teal.AddColor(Rgb(40, 170, 200, 56), 0);
+	teal.AddColor(Rgb(40, 170, 200, 0), 255);
+	FillRoundRect(glass, radius - 1, radius - 1, teal);
+
+	ClipToRect(glass.InsetByCopy(Px(3), Px(3)));
+	if (Playing())
+		_DrawChart(glass);
+	PopState();
+
+	// Scanlines, the vignette and the glare on the glass
+	PushState();
+	SetDrawingMode(B_OP_ALPHA);
+	SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+	DrawScanlines(this, glass.InsetByCopy(Px(4), Px(2)), 40);
+	BGradientRadial vignette(BPoint(glass.left + w / 2, glass.top + h / 2), std::max(w, h) * 0.72f);
+	vignette.AddColor(Rgb(0, 0, 0, 0), 0);
+	vignette.AddColor(Rgb(0, 0, 0, 0), 150);
+	vignette.AddColor(Rgb(0, 0, 0, 200), 255);
+	FillRoundRect(glass, radius - 1, radius - 1, vignette);
+	for (int i = 1; i <= 4; i++) {
+		SetHighColor(0, 0, 0, 200 / i);
+		StrokeRoundRect(glass.InsetByCopy(i - 1, i - 1), radius - i, radius - i);
+	}
+	BPoint glare[4] = {
+		BPoint(glass.left + radius, glass.top + 2), BPoint(glass.right - radius * 2, glass.top + 2),
+		BPoint(glass.left + w * 0.45f, glass.top + h * 0.22f),
+		BPoint(glass.left + 2, glass.top + h * 0.34f)
+	};
+	BGradientLinear shine(glass.LeftTop(), BPoint(glass.left + w * 0.25f, glass.top + h * 0.3f));
+	shine.AddColor(Rgb(255, 255, 255, 20), 0);
+	shine.AddColor(Rgb(255, 255, 255, 3), 255);
+	FillPolygon(glare, 4, shine);
+	PopState();
+
+	// What's engraved on the bezel
+	PushState();
+	BFont font(be_bold_font);
+	font.SetSize(be_plain_font->Size() * 10 / 12);
+	SetFont(&font);
+	font_height fh;
+	font.GetHeight(&fh);
+	float baseline = screen.bottom + (Px(kBezel) - Px(3) + fh.ascent - fh.descent) / 2 + 1;
+	DrawStyledString(this, "Galactic chart", BPoint(screen.left + Px(6), baseline), kStyleEtched);
+	const char* wormhole = "Wormhole";
+	const char* visited = "Visited";
+	float lampR = Px(4);
+	float x = screen.right - Px(6) - font.StringWidth(wormhole);
+	DrawStyledString(this, wormhole, BPoint(x, baseline), kStyleEtched);
+	x -= lampR + Px(4);
+	DrawLamp(this, BPoint(x, baseline - fh.ascent / 2 + 1), lampR, kMagenta, true);
+	x -= lampR + Px(10) + font.StringWidth(visited);
+	DrawStyledString(this, visited, BPoint(x, baseline), kStyleEtched);
+	x -= lampR + Px(4);
+	DrawLamp(this, BPoint(x, baseline - fh.ascent / 2 + 1), lampR, kGreen, true);
+	PopState();
 }
 
 
 void
-ChartView::Draw(BRect updateRect)
+ChartView::_DrawChart(BRect screen)
 {
-	BRect bounds = Bounds();
-	SetHighColor(10, 12, 28);
-	FillRect(updateRect);
-	if (NameCommander[0] == '\0' || CurForm == MainForm)
-		return;
+	float scale = _Scale();
+	float k = Scale();
 
-	float scale = ChartScale(bounds);
-	SetDrawingMode(B_OP_ALPHA);
+	// A faint holographic grid, every ten parsecs
+	BPoint origin = _Place(0) - BPoint(SolarSystem[0].X * scale, SolarSystem[0].Y * scale);
+	float step = 10 * scale;
+	SetHighColor(79, 220, 255, 18);
+	float startX = origin.x - floorf((origin.x - screen.left) / step) * step;
+	float startY = origin.y - floorf((origin.y - screen.top) / step) * step;
+	for (float x = startX; x < screen.right; x += step)
+		StrokeLine(BPoint(x, screen.top), BPoint(x, screen.bottom));
+	for (float y = startY; y < screen.bottom; y += step)
+		StrokeLine(BPoint(screen.left, y), BPoint(screen.right, y));
 
 	// How far the fuel takes you
 	BPoint here = _Place(COMMANDER.CurSystem);
 	if (GetFuel() > 0) {
 		float r = GetFuel() * scale;
 		BGradientRadial range(here, r);
-		range.AddColor(make_color(70, 130, 255, 10), 0);
-		range.AddColor(make_color(70, 130, 255, 46), 255);
+		range.AddColor(Rgb(70, 150, 255, 13), 0);
+		range.AddColor(Rgb(70, 150, 255, 61), 255);
 		FillEllipse(here, r, r, range);
-		SetHighColor(110, 160, 255, 150);
+		SetPenSize(3 * k);
+		SetHighColor(110, 200, 255, 40);
 		StrokeEllipse(here, r, r);
+		SetPenSize(std::max(1.2f * k, 1.f));
+		SetHighColor(110, 200, 255, 190);
+		DashedCircle(this, here, r, 4 * k, 3 * k);
 	}
 
 	// Wormholes: a line from each mouth to where it comes out
-	SetPenSize(1);
+	BPoint mouth(5 * k, 0);
 	for (int i = 0; i < MAXWORMHOLE; i++) {
-		BPoint from = _Place(Wormhole[i]);
+		BPoint from = _Place(Wormhole[i]) + mouth;
 		BPoint to = _Place(WormholeExit(i));
 		bool fromHere = Wormhole[i] == COMMANDER.CurSystem;
-		SetHighColor(190, 120, 255, fromHere ? 200 : 70);
-		StrokeLine(from + BPoint(6, 0), to);
-		SetHighColor(200, 140, 255, 220);
-		StrokeEllipse(from + BPoint(6, 0), 3, 3);
+		SetPenSize(3 * k);
+		SetHighColor(198, 130, 255, fromHere ? 70 : 36);
+		StrokeLine(from, to);
+		SetPenSize(std::max(1.2f * k, 1.f));
+		SetHighColor(198, 130, 255, fromHere ? 220 : 140);
+		StrokeLine(from, to);
+	}
+	for (int i = 0; i < MAXWORMHOLE; i++) {
+		BPoint from = _Place(Wormhole[i]) + mouth;
+		SetPenSize(3 * k);
+		SetHighColor(224, 176, 255, 60);
+		StrokeEllipse(from, 3.2f * k, 3.2f * k);
+		SetPenSize(std::max(1.3f * k, 1.f));
+		SetHighColor(224, 176, 255);
+		StrokeEllipse(from, 3.2f * k, 3.2f * k);
 	}
 
-	// The tracked system
-	if (TrackedSystem >= 0) {
-		BPoint p = _Place(TrackedSystem);
-		SetHighColor(255, 200, 80);
-		StrokeLine(p + BPoint(-9, -9), p + BPoint(-5, -5));
-		StrokeLine(p + BPoint(9, -9), p + BPoint(5, -5));
-		StrokeLine(p + BPoint(-9, 9), p + BPoint(-5, 5));
-		StrokeLine(p + BPoint(9, 9), p + BPoint(5, 5));
+	// The way to the target
+	int target = WarpSystem;
+	bool hasTarget = target >= 0 && target < MAXSOLARSYSTEM && target != COMMANDER.CurSystem;
+	if (hasTarget) {
+		SetPenSize(std::max(1.4f * k, 1.f));
+		SetHighColor(255, 180, 58, 200);
+		DashedLine(this, here, _Place(target), 2 * k, 3 * k);
 	}
 
-	// The systems: bigger for bigger systems, bright once visited
+	// The systems: bigger for bigger systems, green once visited, with a halo
+	SetPenSize(1);
+	float starScale = scale / 2.6f;
 	for (int i = 0; i < MAXSOLARSYSTEM; i++) {
 		BPoint p = _Place(i);
-		float r = 2 + SolarSystem[i].Size * 0.5f;
-		rgb_color c = SolarSystem[i].Visited ? make_color(120, 220, 140)
-			: make_color(150, 160, 190);
-		BGradientRadial glow(p + BPoint(-r / 3, -r / 3), r * 1.4f);
-		glow.AddColor(make_color(255, 255, 255), 0);
-		glow.AddColor(c, 160);
-		glow.AddColor(make_color(c.red / 2, c.green / 2, c.blue / 2), 255);
-		FillEllipse(p, r, r, glow);
-		if (i == WarpSystem && i != COMMANDER.CurSystem) {
-			SetHighColor(255, 230, 120);
-			SetPenSize(2);
-			StrokeEllipse(p, r + 4, r + 4);
-			SetPenSize(1);
+		float r = (2.2f + SolarSystem[i].Size * 0.65f) * starScale;
+		bool visited = SolarSystem[i].Visited;
+		BGradientRadial halo(p, r * 2.6f);
+		halo.AddColor(visited ? Rgb(100, 255, 150, 102) : Rgb(140, 210, 255, 90), 0);
+		halo.AddColor(visited ? Rgb(100, 255, 150, 0) : Rgb(140, 210, 255, 0), 255);
+		FillEllipse(p, r * 2.6f, r * 2.6f, halo);
+		BGradientRadial star(p, r);
+		star.AddColor(Rgb(255, 255, 255), 0);
+		star.AddColor(visited ? Rgb(0x78, 0xf0, 0xa0) : Rgb(0xbf, 0xe6, 0xff), 140);
+		star.AddColor(visited ? Rgb(0x1f, 0x7a, 0x44) : Rgb(0x3a, 0x6a, 0x9a), 255);
+		FillEllipse(p, r, r, star);
+	}
+
+	// The tracked system: amber cross hairs
+	if (TrackedSystem >= 0 && TrackedSystem < MAXSOLARSYSTEM) {
+		BPoint p = _Place(TrackedSystem);
+		float a = 6 * k, b = 12 * k;
+		for (int pass = 0; pass < 2; pass++) {
+			SetPenSize(pass == 0 ? 3.5f * k : 1.5f * k);
+			SetHighColor(255, 180, 58, pass == 0 ? 60 : 255);
+			StrokeLine(p + BPoint(-b, 0), p + BPoint(-a, 0));
+			StrokeLine(p + BPoint(b, 0), p + BPoint(a, 0));
+			StrokeLine(p + BPoint(0, -b), p + BPoint(0, -a));
+			StrokeLine(p + BPoint(0, b), p + BPoint(0, a));
+		}
+	}
+
+	// The target: an amber reticle
+	if (hasTarget) {
+		BPoint t = _Place(target);
+		float s = 11 * k, l = 5 * k;
+		for (int pass = 0; pass < 2; pass++) {
+			SetPenSize(pass == 0 ? 4.5f * k : 2 * k);
+			SetHighColor(255, 180, 58, pass == 0 ? 60 : 255);
+			for (int dx = -1; dx <= 1; dx += 2) {
+				for (int dy = -1; dy <= 1; dy += 2) {
+					BPoint corner = t + BPoint(dx * s, dy * s);
+					StrokeLine(corner, corner - BPoint(dx * l, 0));
+					StrokeLine(corner, corner - BPoint(0, dy * l));
+				}
+			}
+			SetPenSize(pass == 0 ? 4 * k : 1.6f * k);
+			SetHighColor(255, 207, 106, pass == 0 ? 60 : 255);
+			StrokeEllipse(t, 6.5f * k, 6.5f * k);
 		}
 	}
 
 	// You are here
-	SetHighColor(255, 255, 255);
-	SetPenSize(2);
-	StrokeEllipse(here, 7, 7);
+	SetPenSize(4 * k);
+	SetHighColor(232, 251, 255, 60);
+	StrokeEllipse(here, 7 * k, 7 * k);
+	SetPenSize(1.8f * k);
+	SetHighColor(232, 251, 255);
+	StrokeEllipse(here, 7 * k, 7 * k);
 	SetPenSize(1);
 
 	// Names of where you are, what you picked and what's under the pointer
-	SetHighColor(225, 230, 245);
-	int named[] = { COMMANDER.CurSystem, WarpSystem, fHover };
-	for (int k = 0; k < 3; k++) {
-		int i = named[k];
-		if (i < 0 || (k > 0 && i == named[0]) || (k == 2 && i == named[1]))
-			continue;
-		const char* name = SolarSystemName[SolarSystem[i].NameIndex];
-		BPoint p = _Place(i);
-		float width = StringWidth(name);
-		float x = std::min(std::max(p.x - width / 2, bounds.left + 2), bounds.right - width - 2);
-		float y = p.y < bounds.top + 24 ? p.y + 20 : p.y - 10;
-		DrawString(name, BPoint(x, y));
+	BFont font(be_bold_font);
+	SetFont(&font);
+	_DrawName(COMMANDER.CurSystem, screen, Rgb(0xc8, 0xf4, 0xff), false);
+	if (hasTarget)
+		_DrawName(target, screen, Rgb(0xff, 0xd6, 0x8a), true);
+	if (fHover >= 0 && fHover != COMMANDER.CurSystem && (!hasTarget || fHover != target))
+		_DrawName(fHover, screen, Rgb(0xe9, 0xf0, 0xff), false);
+}
+
+
+void
+ChartView::_DrawName(int system, BRect screen, rgb_color color, bool beside)
+{
+	const char* name = SolarSystemName[SolarSystem[system].NameIndex];
+	BPoint p = _Place(system);
+	BFont font;
+	GetFont(&font);
+	font_height fh;
+	font.GetHeight(&fh);
+	float width = font.StringWidth(name);
+	BRect inside = screen.InsetByCopy(Px(6), Px(4));
+	float x, y;
+	if (beside && p.x + Px(16) + width < inside.right) {
+		x = p.x + Px(16);
+		y = p.y + fh.ascent / 2 - 1;
+	} else if (beside) {
+		x = p.x - Px(16) - width;
+		y = p.y + fh.ascent / 2 - 1;
+	} else {
+		x = p.x - width / 2;
+		y = p.y - Px(13);
+		if (y - fh.ascent < inside.top)
+			y = p.y + Px(13) + fh.ascent;
 	}
-	SetDrawingMode(B_OP_COPY);
+	x = std::min(std::max(x, inside.left), inside.right - width);
+	PushState();
+	SetDrawingMode(B_OP_ALPHA);
+	SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+	SetHighColor(0, 0, 0, 120);
+	DrawString(name, BPoint(x + 1, y + 1));
+	PopState();
+	DrawGlowString(this, name, BPoint(x, y), color);
 }
 
 
@@ -191,7 +431,7 @@ ChartView::MouseMoved(BPoint where, uint32 transit, const BMessage* drag)
 	int hover = transit == B_EXITED_VIEW ? -1 : _SystemAt(where);
 	if (hover != fHover) {
 		fHover = hover;
-		Invalidate();
+		Invalidate(_Screen());
 	}
 }
 
@@ -201,35 +441,61 @@ ChartView::MouseMoved(BPoint where, uint32 transit, const BMessage* drag)
 
 TargetView::TargetView()
 	:
-	BView("target", 0)
+	ModuleView("target")
 {
-	fName = new BStringView("name", "");
-	BFont bold(be_bold_font);
-	fName->SetFont(&bold);
-	fDescription = new BStringView("description", "");
-	fDistance = new BStringView("distance", "");
-	fActivity = new BStringView("activity", "");
-	fCosts = new BStringView("costs", "");
-	// Labels are only as wide as their text; the panel takes the chart's width
-	BStringView* labels[] = { fName, fDescription, fDistance, fActivity, fCosts };
-	for (BStringView* label : labels) {
+	fName = new Label("name", "", kStyleLcd, true);
+	BFont big(be_bold_font);
+	big.SetSize(be_plain_font->Size() * 14 / 12);
+	fName->SetFont(&big);
+	fDistance = new Label("distance", "", kStyleLcd, true);
+	fDistance->SetAlignment(B_ALIGN_RIGHT);
+	fDescription = new Label("description", "", kStyleLcd);
+	fActivity = new Label("activity", "", kStyleLcd);
+	fCosts = new Label("costs", "", kStyleLcd);
+	fRange = new Label("range", "Out of range", kStyleLcd, true);
+	fPick = new Label("pick", "Pick a system on the chart", kStyleLcd, true);
+	fPick->SetFont(&big);
+	fPick->SetAlignment(B_ALIGN_CENTER);
+	// Labels take the LCD's width, and a long name doesn't widen the window
+	Label* labels[] = { fName, fDescription, fDistance, fActivity, fCosts, fRange, fPick };
+	for (Label* label : labels) {
 		label->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
-		// and don't widen the window when a long name comes along
-		label->SetExplicitMinSize(BSize(40, B_SIZE_UNSET));
+		label->SetExplicitMinSize(BSize(Px(40), B_SIZE_UNSET));
 	}
-	fWarp = new BButton("Warp", new BMessage(kMsgWarp));
-	fTrack = new BButton("Track", new BMessage(kMsgTrackSystem));
+	fPick->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
+	fWarp = new WarpButton("Warp", new BMessage(kMsgWarp));
+	fTrack = new Key("Track", new BMessage(kMsgTrackSystem), kKeyAmber);
+	fTrack->SetExplicitMinSize(BSize(Px(116), B_SIZE_UNSET));
+	fTrackLamp = new LampView("track lamp", kAmber);
 
-	BLayoutBuilder::Grid<>(this, B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
+	LcdView* lcd = new LcdView("lcd");
+	lcd->SetExplicitMinSize(BSize(Px(220), B_SIZE_UNSET));
+	BLayoutBuilder::Grid<>(lcd, Px(8), Px(5))
+		.SetInsets(Px(12), Px(9), Px(12), Px(9))
 		.Add(fName, 0, 0)
 		.Add(fDistance, 1, 0)
 		.Add(fDescription, 0, 1, 2, 1)
 		.Add(fActivity, 0, 2, 2, 1)
 		.Add(fCosts, 0, 3, 2, 1)
-		.AddGroup(B_HORIZONTAL, B_USE_DEFAULT_SPACING, 2, 0, 1, 4)
+		.Add(fRange, 0, 4, 2, 1)
+		.Add(fPick, 0, 5, 2, 1)
+		.SetRowWeight(5, 1)
+		.SetColumnWeight(0, 1);
+
+	BLayoutBuilder::Group<>(this, B_HORIZONTAL, Px(12))
+		.SetInsets(Px(16), Px(16), Px(16), Px(19))
+		.Add(lcd, 1)
+		.AddGroup(B_VERTICAL, Px(8), 0)
+			.AddGroup(B_HORIZONTAL, Px(6))
+				.Add(fTrackLamp)
+				.Add(fTrack)
+			.End()
+			.AddGroup(B_HORIZONTAL, 0)
+				.AddGlue()
+				.Add(fWarp)
+				.AddGlue()
+			.End()
 			.AddGlue()
-			.Add(fTrack)
-			.Add(fWarp)
 		.End();
 }
 
@@ -237,7 +503,18 @@ TargetView::TargetView()
 void
 TargetView::AttachedToWindow()
 {
+	ModuleView::AttachedToWindow();
 	UpdateFromGame();
+}
+
+
+static void
+SetShown(BView* view, bool shown)
+{
+	if (shown && view->IsHidden(view))
+		view->Show();
+	else if (!shown && !view->IsHidden(view))
+		view->Hide();
 }
 
 
@@ -245,15 +522,20 @@ void
 TargetView::UpdateFromGame()
 {
 	int target = WarpSystem;
-	bool playing = NameCommander[0] != '\0' && CurForm != MainForm;
-	if (!playing || target < 0 || target >= MAXSOLARSYSTEM || target == COMMANDER.CurSystem) {
-		fName->SetText(playing ? "Pick a system on the chart" : "");
-		fDescription->SetText("");
-		fDistance->SetText("");
-		fActivity->SetText("");
-		fCosts->SetText("");
+	bool playing = Playing();
+	bool picked = playing && target >= 0 && target < MAXSOLARSYSTEM
+		&& target != COMMANDER.CurSystem;
+	BView* lines[] = { fName, fDistance, fDescription, fActivity, fCosts };
+	for (BView* line : lines)
+		SetShown(line, picked);
+	SetShown(fPick, !picked);
+	SetShown(fRange, false);
+	if (!picked) {
+		fPick->SetText(playing ? "Pick a system on the chart" : "");
 		fWarp->SetEnabled(false);
 		fTrack->SetEnabled(false);
+		fTrack->SetLabel("Track");
+		fTrackLamp->SetOn(false);
 		return;
 	}
 
@@ -267,9 +549,8 @@ TargetView::UpdateFromGame()
 	bool wormhole = WormholeExists(COMMANDER.CurSystem, target);
 	int distance = RealDistance(CURSYSTEM, system);
 	std::string range = wormhole ? "Wormhole" : std::to_string(distance) + " parsecs";
-	if (!wormhole && distance > GetFuel())
-		range += " (out of range)";
 	fDistance->SetText(range.c_str());
+	SetShown(fRange, !wormhole && distance > GetFuel());
 
 	std::string activity = std::string("Police: ")
 		+ Activity[Politics[system.Politics].StrengthPolice] + ", pirates: "
@@ -283,5 +564,7 @@ TargetView::UpdateFromGame()
 
 	fWarp->SetEnabled(CurForm != EncounterForm && (wormhole || (distance > 0 && distance <= GetFuel())));
 	fTrack->SetEnabled(true);
-	fTrack->SetLabel(TrackedSystem == target ? "Stop tracking" : "Track");
+	bool tracked = TrackedSystem == target;
+	fTrack->SetLabel(tracked ? "Stop tracking" : "Track");
+	fTrackLamp->SetOn(tracked);
 }

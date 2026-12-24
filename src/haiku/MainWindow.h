@@ -7,11 +7,11 @@
 #include "Panel.h"
 
 class BCardLayout;
-class BStringView;
-class BTabView;
 class ChartView;
 class EncounterWindow;
+class StatusStrip;
 class TargetView;
+namespace Skin { class SelectorView; }
 
 class MainWindow : public BWindow, public GameWindow {
 public:
@@ -33,9 +33,9 @@ private:
 			BCardLayout*	fCards;
 			ChartView*	fChart;
 			TargetView*	fTarget;
-			BTabView*	fTabs;
+			Skin::SelectorView*	fTabs;
 			Panel*		fPanels[kTabCount];
-			BStringView*	fStatus;
+			StatusStrip*	fStatus;
 			EncounterWindow*	fEncounter;
 };
 
