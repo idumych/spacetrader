@@ -71,15 +71,19 @@ StayAboveCaller(BWindow* dialog)
 	BWindow* caller = dynamic_cast<BWindow*>(BLooper::LooperForThread(find_thread(NULL)));
 	if (caller == NULL || caller == dialog || !dialog->Lock())
 		return;
-	dialog->SetFeel(B_MODAL_SUBSET_WINDOW_FEEL);
-	dialog->AddToSubset(caller);
-	if (gMainWindowPointer != NULL && gMainWindowPointer != caller)
-		dialog->AddToSubset(gMainWindowPointer);
 	// An alert or dialog opened from inside another dialog's loop (the
-	// jettison dialog's warnings) must stay above that dialog too
-	for (BWindow* open : sOpenDialogs) {
-		if (open != dialog && open != caller)
-			dialog->AddToSubset(open);
+	// jettison dialog's warnings) must stay above that dialog too. The
+	// app_server never puts a window in the subset of one with the same
+	// feel, so it stays modal to the whole app instead
+	bool nested = std::find_if(sOpenDialogs.begin(), sOpenDialogs.end(),
+		[dialog](BWindow* open) { return open != dialog; }) != sOpenDialogs.end();
+	if (nested)
+		dialog->SetFeel(B_MODAL_APP_WINDOW_FEEL);
+	else {
+		dialog->SetFeel(B_MODAL_SUBSET_WINDOW_FEEL);
+		dialog->AddToSubset(caller);
+		if (gMainWindowPointer != NULL && gMainWindowPointer != caller)
+			dialog->AddToSubset(gMainWindowPointer);
 	}
 	dialog->Unlock();
 }
