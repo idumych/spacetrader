@@ -68,6 +68,8 @@ public:
 		window->Show();
 		// Load the game saved on quit; it says which screen to show
 		CoreLocker lock(gCoreLock);
+		// A different galaxy and different luck every time, as on the Palm
+		SysRandom((Int32)(system_time() ^ real_time_clock_usecs()) | 1);
 		GameStart();
 	}
 };

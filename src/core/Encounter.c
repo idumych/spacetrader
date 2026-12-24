@@ -1266,6 +1266,8 @@ static int ExecuteAction( Boolean CommanderFlees )
 		y += 13;
 	}
 	
+	EncounterDisplayNextAction( false );
+
 	return true;
 }
 

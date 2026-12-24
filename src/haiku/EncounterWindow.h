@@ -33,6 +33,7 @@ private:
 			BTextView*	fText;
 			BGroupLayout*	fButtons;
 			BMessageRunner*	fAutoRound;
+			bool		fActing;	// in the middle of a round
 };
 
 #endif

@@ -163,6 +163,8 @@ FormPtr FrmInitForm(UInt16 formId)
 	int i;
 	FormPtr form = calloc(1, sizeof(struct FormType));
 	form->resource = FindForm(formId);
+	for (i = 0; i < form->resource->objectCount && i < MAX_FORM_OBJECTS; i++)
+		form->hidden[i] = !form->resource->objects[i].usable;
 	for (i = 0; i < MAX_LIVE_FORMS; i++)
 		if (sLiveForms[i] == NULL) {
 			sLiveForms[i] = form;

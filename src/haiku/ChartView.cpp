@@ -29,14 +29,14 @@ ChartView::ChartView()
 BSize
 ChartView::MinSize()
 {
-	return BSize(GALAXYWIDTH * 2.4f + 2 * kMargin, GALAXYHEIGHT * 2.4f + 2 * kMargin);
+	return BSize(GALAXYWIDTH * 3.3f + 2 * kMargin, GALAXYHEIGHT * 3.3f + 2 * kMargin);
 }
 
 
 BSize
 ChartView::PreferredSize()
 {
-	return BSize(GALAXYWIDTH * 3.4f + 2 * kMargin, GALAXYHEIGHT * 3.4f + 2 * kMargin);
+	return BSize(GALAXYWIDTH * 4 + 2 * kMargin, GALAXYHEIGHT * 4 + 2 * kMargin);
 }
 
 
@@ -210,6 +210,13 @@ TargetView::TargetView()
 	fDistance = new BStringView("distance", "");
 	fActivity = new BStringView("activity", "");
 	fCosts = new BStringView("costs", "");
+	// Labels are only as wide as their text; the panel takes the chart's width
+	BStringView* labels[] = { fName, fDescription, fDistance, fActivity, fCosts };
+	for (BStringView* label : labels) {
+		label->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+		// and don't widen the window when a long name comes along
+		label->SetExplicitMinSize(BSize(40, B_SIZE_UNSET));
+	}
 	fWarp = new BButton("Warp", new BMessage(kMsgWarp));
 	fTrack = new BButton("Track", new BMessage(kMsgTrackSystem));
 

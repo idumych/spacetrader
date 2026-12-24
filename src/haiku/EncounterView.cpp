@@ -262,8 +262,11 @@ EncounterView::_DrawEffects()
 		BPoint b = start + BPoint((target.x - start.x) * head, (target.y - start.y) * head);
 		if (fOutcome == kShotMissed && fProgress > 0.7f)
 			b = b + BPoint((b.x - a.x) * 0.6f, (b.y - a.y) * 0.6f);
+		SetPenSize(9);
+		SetHighColor(color.red, color.green, color.blue, 70);
+		StrokeLine(a, b);
 		SetPenSize(5);
-		SetHighColor(color.red, color.green, color.blue, 90);
+		SetHighColor(color.red, color.green, color.blue, 200);
 		StrokeLine(a, b);
 		SetPenSize(2);
 		SetHighColor(255, 255, 255, 230);
@@ -373,7 +376,7 @@ EncounterView::PlayShot(bool commanderFires, int outcome, long shieldDamage, lon
 	fImpact = 0;
 	fShake = BPoint(0, 0);
 
-	const int beamFrames = 12;
+	const int beamFrames = 16;
 	for (int i = 1; i <= beamFrames; i++) {
 		fProgress = (float)i / beamFrames * (outcome == kShotMissed ? 1.3f : 1.0f);
 		if ((i & 3) == 0)
@@ -402,7 +405,7 @@ EncounterView::PlayShot(bool commanderFires, int outcome, long shieldDamage, lon
 				fShake = BPoint((rand() % 7 - 3) * (1 - fImpact), (rand() % 5 - 2) * (1 - fImpact));
 			if ((i & 3) == 0)
 				fLightPhase++;
-			_Frame(16000);
+			_Frame(20000);
 		}
 	}
 	fShooting = false;

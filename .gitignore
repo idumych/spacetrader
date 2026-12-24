@@ -8,3 +8,4 @@ dist/
 .haiku-headers/
 .vos-sdk/
 __pycache__/
+.claude/

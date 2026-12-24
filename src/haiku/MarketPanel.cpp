@@ -15,7 +15,8 @@
 
 namespace {
 
-enum Action { kBuy, kBuyMax, kSell, kSellAll };
+// The amount dialogs have the original's All and None buttons
+enum Action { kBuy, kSell };
 
 class MarketPanel : public Panel {
 public:
@@ -38,9 +39,7 @@ private:
 			BStringView*	fPaid[MAXTRADEITEM];
 			BStringView*	fTarget[MAXTRADEITEM];
 			BButton*	fBuy[MAXTRADEITEM];
-			BButton*	fBuyMax[MAXTRADEITEM];
 			BButton*	fSell[MAXTRADEITEM];
-			BButton*	fSellAll[MAXTRADEITEM];
 			BStringView*	fTargetHeading;
 			BStringView*	fBays;
 			BStringView*	fCash;
@@ -84,10 +83,10 @@ MarketPanel::MarketPanel()
 			.Add(Heading("Goods", false), 0, 0)
 			.Add(Heading("Price"), 1, 0)
 			.Add(Heading("For sale"), 2, 0)
-			.Add(Heading("In hold"), 5, 0)
-			.Add(Heading("Offer"), 6, 0)
-			.Add(Heading("Paid"), 9, 0)
-			.Add(fTargetHeading, 10, 0)
+			.Add(Heading("In hold"), 4, 0)
+			.Add(Heading("Offer"), 5, 0)
+			.Add(Heading("Paid"), 7, 0)
+			.Add(fTargetHeading, 8, 0)
 		.End()
 		.AddGroup(B_HORIZONTAL)
 			.Add(fBays)
@@ -102,24 +101,20 @@ MarketPanel::MarketPanel()
 		fBuyPrice[i] = Cell();
 		fAvailable[i] = Cell();
 		fBuy[i] = _Button("Buy" B_UTF8_ELLIPSIS, kBuy, i);
-		fBuyMax[i] = _Button("Max", kBuyMax, i);
 		fCargo[i] = Cell();
 		fSellPrice[i] = Cell();
 		fSell[i] = _Button("Sell" B_UTF8_ELLIPSIS, kSell, i);
-		fSellAll[i] = _Button("All", kSellAll, i);
 		fPaid[i] = Cell();
 		fTarget[i] = Cell();
 		grid->AddView(fName[i], 0, row);
 		grid->AddView(fBuyPrice[i], 1, row);
 		grid->AddView(fAvailable[i], 2, row);
 		grid->AddView(fBuy[i], 3, row);
-		grid->AddView(fBuyMax[i], 4, row);
-		grid->AddView(fCargo[i], 5, row);
-		grid->AddView(fSellPrice[i], 6, row);
-		grid->AddView(fSell[i], 7, row);
-		grid->AddView(fSellAll[i], 8, row);
-		grid->AddView(fPaid[i], 9, row);
-		grid->AddView(fTarget[i], 10, row);
+		grid->AddView(fCargo[i], 4, row);
+		grid->AddView(fSellPrice[i], 5, row);
+		grid->AddView(fSell[i], 6, row);
+		grid->AddView(fPaid[i], 7, row);
+		grid->AddView(fTarget[i], 8, row);
 	}
 }
 
@@ -131,7 +126,9 @@ MarketPanel::_Button(const char* label, Action action, int item)
 	message->AddInt32("action", action);
 	message->AddInt32("item", item);
 	BButton* button = new BButton(label, message);
-	button->SetExplicitMaxSize(BSize(B_SIZE_UNSET, B_SIZE_UNSET));
+	// As wide as "Dump…", the widest label it gets, and no wider
+	BButton widest("Dump" B_UTF8_ELLIPSIS, NULL);
+	button->SetExplicitSize(widest.PreferredSize());
 	return button;
 }
 
@@ -141,9 +138,7 @@ MarketPanel::AttachedToWindow()
 {
 	for (int i = 0; i < MAXTRADEITEM; i++) {
 		fBuy[i]->SetTarget(this);
-		fBuyMax[i]->SetTarget(this);
 		fSell[i]->SetTarget(this);
-		fSellAll[i]->SetTarget(this);
 	}
 	UpdateFromGame();
 }
@@ -173,9 +168,6 @@ MarketPanel::_Act(Action action, int item)
 			if (amount > 0)
 				BuyCargo(item, amount, true);
 			break;
-		case kBuyMax:
-			BuyCargo(item, 999, true);
-			break;
 		case kSell:
 			if (Ship.Cargo[item] <= 0) {
 				FrmAlert(SellPrice[item] > 0 ? NothingForSaleAlert : NothingToDumpAlert);
@@ -191,9 +183,6 @@ MarketPanel::_Act(Action action, int item)
 			amount = GetAmountToSell(item, SELLCARGO);
 			if (amount > 0)
 				SellCargo(item, amount, SELLCARGO);
-			break;
-		case kSellAll:
-			SellCargo(item, 999, SELLCARGO);
 			break;
 	}
 }
@@ -213,7 +202,6 @@ MarketPanel::UpdateFromGame()
 		fBuyPrice[i]->SetText(forSale ? (std::to_string(BuyPrice[i]) + " cr.").c_str() : "not sold");
 		fAvailable[i]->SetText(forSale ? std::to_string(CURSYSTEM.Qty[i]).c_str() : "");
 		fBuy[i]->SetEnabled(forSale && CURSYSTEM.Qty[i] > 0);
-		fBuyMax[i]->SetEnabled(forSale && CURSYSTEM.Qty[i] > 0);
 
 		fCargo[i]->SetText(std::to_string(Ship.Cargo[i]).c_str());
 		bool wanted = SellPrice[i] > 0;
@@ -221,7 +209,6 @@ MarketPanel::UpdateFromGame()
 			: "not wanted");
 		fSell[i]->SetLabel(wanted ? "Sell" B_UTF8_ELLIPSIS : "Dump" B_UTF8_ELLIPSIS);
 		fSell[i]->SetEnabled(Ship.Cargo[i] > 0);
-		fSellAll[i]->SetEnabled(wanted && Ship.Cargo[i] > 0);
 		fPaid[i]->SetText(Ship.Cargo[i] > 0
 			? (std::to_string(BuyingPrice[i] / Ship.Cargo[i]) + " cr.").c_str() : "");
 

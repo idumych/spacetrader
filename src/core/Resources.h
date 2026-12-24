@@ -42,6 +42,7 @@ typedef struct {
 	int x, y, width, height;	// in the 160x160 Palm screen
 	int maxChars;				// fields
 	const char* text;			// label, button or check box text
+	int usable;					// shown when the form opens
 } FormObject;
 
 typedef struct {

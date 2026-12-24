@@ -88,8 +88,9 @@ for block in re.split(r'^//\tResource: tFRM ', header, flags=re.M)[1:]:
         if kind == 'kObjButton' and (('tBTN', oid) in res):
             d = res[('tBTN', oid)][1]
             text = d[19:].split(b'\0')[0]
-        objs.append('{ %s, %d, %s, %s, %s, %s, %s, %s }' % (kind, oid, a.get('Left Origin', 0), a.get('Top Origin', 0),
-            a.get('Width', 0), a.get('Height', 0), a.get('Max Characters', 0), cstr(text or b'')))
+        objs.append('{ %s, %d, %s, %s, %s, %s, %s, %s, %s }' % (kind, oid, a.get('Left Origin', 0), a.get('Top Origin', 0),
+            a.get('Width', 0), a.get('Height', 0), a.get('Max Characters', 0), cstr(text or b''),
+            a.get('Usable', 1)))
     title = res.get(('tTTL', int(fid)), (None, b''))[1].split(b'\0')[0]
     forms.append((int(fid), name, fa, title, objs))
 for fid, name, fa, title, objs in forms:

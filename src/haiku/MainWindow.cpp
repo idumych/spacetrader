@@ -46,11 +46,11 @@ MainWindow::MainWindow(BRect frame)
 	BLayoutBuilder::Group<>(game, B_VERTICAL, 0)
 		.AddGroup(B_HORIZONTAL, B_USE_DEFAULT_SPACING)
 			.SetInsets(B_USE_WINDOW_INSETS, B_USE_WINDOW_INSETS, B_USE_WINDOW_INSETS, 0)
-			.AddGroup(B_VERTICAL, B_USE_DEFAULT_SPACING, 1)
+			.AddGroup(B_VERTICAL, B_USE_DEFAULT_SPACING, 5)
 				.Add(fChart, 3)
 				.Add(fTarget)
 			.End()
-			.Add(fTabs, 2)
+			.Add(fTabs, 4)
 		.End()
 		.AddGroup(B_VERTICAL, 0)
 			.SetInsets(B_USE_WINDOW_INSETS, B_USE_HALF_ITEM_SPACING, B_USE_WINDOW_INSETS,
@@ -148,7 +148,10 @@ MainWindow::_UpdateStatus()
 		status += "  ·  debt " + std::to_string(Debt);
 	status += "  ·  fuel " + std::to_string(GetFuel()) + " parsecs  ·  hull "
 		+ std::to_string(GetHullStrength() > 0 ? Ship.Hull * 100 / GetHullStrength() : 0) + "%";
-	status += std::string("  ·  docked at ") + SolarSystemName[CURSYSTEM.NameIndex];
+	if (CurForm == EncounterForm)
+		status += std::string("  ·  on the way to ") + SolarSystemName[SolarSystem[WarpSystem].NameIndex];
+	else
+		status += std::string("  ·  docked at ") + SolarSystemName[CURSYSTEM.NameIndex];
 	fStatus->SetText(status.c_str());
 }
 
@@ -237,7 +240,8 @@ MainWindow::_MenuCommand(uint32 what)
 	AutoFlee = false;
 	switch (what) {
 		case kMsgNewGame:
-			if (FrmAlert(NewGameAlert) == NewGameYes)
+			// The title screen starts one at once, as tapping it did
+			if (CurForm == MainForm || FrmAlert(NewGameAlert) == NewGameYes)
 				StartNewGame();
 			break;
 		case kMsgSnapshot:

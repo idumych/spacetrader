@@ -7,7 +7,9 @@
 #include <SpaceLayoutItem.h>
 #include <TextView.h>
 
+#include <algorithm>
 #include <string>
+#include <vector>
 
 #include "EncounterView.h"
 #include "Messages.h"
@@ -22,7 +24,8 @@ EncounterWindow::EncounterWindow(BWindow* parent)
 	BWindow(BRect(0, 0, 560, 440), "Encounter", B_TITLED_WINDOW_LOOK,
 		B_MODAL_APP_WINDOW_FEEL, B_NOT_CLOSABLE | B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE
 			| B_AUTO_UPDATE_SIZE_LIMITS),
-	fAutoRound(NULL)
+	fAutoRound(NULL),
+	fActing(false)
 {
 	fScene = new EncounterView();
 	fText = new BTextView("text");
@@ -62,8 +65,9 @@ EncounterWindow::~EncounterWindow()
 bool
 EncounterWindow::QuitRequested()
 {
-	// Encounters end through the game, not by closing the window
-	return false;
+	// The window has no close button, so this is the app quitting: the game
+	// saves the encounter and shows it again next time
+	return true;
 }
 
 
@@ -82,6 +86,11 @@ EncounterWindow::StartEncounter()
 void
 EncounterWindow::UpdateFromGame()
 {
+	// Mid-round (an alert is about to show) the text isn't written yet
+	if (fActing) {
+		fScene->Invalidate();
+		return;
+	}
 	_ShowText();
 	_ShowButtons();
 	fScene->Invalidate();
@@ -92,10 +101,13 @@ void
 EncounterWindow::_ShowText()
 {
 	// The lines the original drew, joined where a sentence goes on
+	// Top to bottom: the original doesn't always draw in that order
+	std::vector<ScreenTextItem> items(gScreenText, gScreenText + gScreenTextCount);
+	std::stable_sort(items.begin(), items.end(),
+		[](const ScreenTextItem& a, const ScreenTextItem& b) { return a.y < b.y; });
 	std::string text;
 	int lastY = -100;
-	for (int i = 0; i < gScreenTextCount; i++) {
-		const ScreenTextItem& item = gScreenText[i];
+	for (const ScreenTextItem& item : items) {
 		if (!text.empty())
 			text += item.y - lastY <= 14 && text.back() != '.' && text.back() != '!'
 				&& text.back() != '"' ? " " : "\n";
@@ -146,7 +158,9 @@ EncounterWindow::_Act(int buttonId)
 		CoreLocker lock(gCoreLock);
 		generation = gFormGeneration;
 		ClearScreenText();
+		fActing = true;
 		EncounterAction(buttonId);
+		fActing = false;
 		automatic = AutoAttack || AutoFlee;
 		if (gFormGeneration == generation)
 			EncounterButtons();
