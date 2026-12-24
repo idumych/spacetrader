@@ -12,8 +12,8 @@
 #     obj/$(NAME).rsrc (V\OS, Haiku) or obj/$(NAME).rsrc.o (Cosmoe);
 #   - CXXFLAGS/LDFLAGS from the command line ADD to ours (override +=);
 #   - COSMOE_ROOT selects the Cosmoe install;
-#   - HAIKU_CROSS=1 (with tools/haiku-arm64's env.sh sourced) cross-compiles for
-#     Haiku arm64.
+#   - HAIKU_CROSS=1 (with tools/haiku-cross's env.sh sourced) cross-compiles for
+#     Renku OS x86_64 or arm64.
 
 NAME     := SpaceTrader
 RDEF     := SpaceTrader.rdef
@@ -51,11 +51,12 @@ VOS_INCLUDES := src/vos
 override CXXFLAGS += $(addprefix -I,$(INCLUDES))
 
 ifneq ($(HAIKU_CROSS),)
-  # Haiku arm64, cross-compiled on Linux: . <work>/env.sh from
-  # tools/haiku-arm64/make-sysroot.sh, then make HAIKU_CROSS=1
+  # Renku OS x86_64 or arm64, cross-compiled on Linux: . <work>/env.sh from
+  # tools/haiku-cross/make-sysroot.sh, then make HAIKU_CROSS=1
   PLATFORM     := Haiku
   # (and tools/haiku-arm64/build-deps.sh's static libraries, if the app needs any)
   override CXXFLAGS += $(HAIKU_CROSS_CFLAGS) -I$(HAIKU_ARM64)/deps/include
+  override CFLAGS   += $(HAIKU_CROSS_CFLAGS)
   override LDFLAGS  += $(HAIKU_CROSS_LDFLAGS) -L$(HAIKU_ARM64)/deps/lib
   LIBS         := -lbe -ltracker -ltranslation -lnetwork $(APP_LIBS)
   RESOURCES     = rc -o obj/$(NAME).rsrc $(RDEF) && xres -o $@ obj/$(NAME).rsrc
@@ -143,7 +144,7 @@ $(NAME): $(OBJS) $(EXTRA_OBJS) $(RDEF) $(RSRC_DEPS)
 	@mkdir -p obj
 	$(CXX) $(LDFLAGS) $(OBJS) $(EXTRA_OBJS) -o $@ $(LIBS)
 	$(RESOURCES)
-	@if command -v mimeset >/dev/null 2>&1; then mimeset -f $@; fi
+	@if [ -z "$(HAIKU_CROSS)" ] && command -v mimeset >/dev/null 2>&1; then mimeset -f $@; fi
 
 deb: all
 	sh packaging/build-deb.sh
@@ -154,6 +155,10 @@ hpkg:
 # Host-side tests: only portable code, no Haiku headers. The bot plays
 # random games against the core under the address and UB sanitizers.
 SANITIZE := -fsanitize=address,undefined -fno-sanitize-recover=undefined
+ifeq ($(UNAME),Haiku)
+  # Renku's libasan doesn't load (no dl_iterate_phdr), so build-hpkg.sh runs it plain
+  SANITIZE :=
+endif
 obj/test/bot: tests/bot.c $(CORE_SRCS) $(wildcard src/core/*.h)
 	@mkdir -p obj/test
 	$(CC) $(CFLAGS) -O1 $(SANITIZE) tests/bot.c $(CORE_SRCS) -o $@
