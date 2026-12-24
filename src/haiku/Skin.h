@@ -118,6 +118,16 @@ public:
 void		DrawBackground(BView* view, BRect updateRect);
 
 
+// A plain container that shows the surface under it: use it for groups of
+// views on a surface, so the gaps between them don't show stale pixels
+class ClearView : public BView {
+public:
+						ClearView(const char* name, BLayout* layout = NULL);
+
+	virtual	void		Draw(BRect updateRect);
+};
+
+
 // The console: enamel all over
 class ConsoleView : public Surface {
 public:
@@ -161,6 +171,7 @@ public:
 						InsetView(const char* name, const char* title = NULL);
 	virtual	void		DrawSurface(BView* view, BRect updateRect);
 			void		SetLamp(bool on, rgb_color color);
+			void		SetTitle(const char* title);
 			// Room at the top for the title
 			float		TitleHeight() const;
 private:
@@ -299,6 +310,18 @@ private:
 			std::string	fReadout;
 			float		fValue;
 			float		fSize;
+};
+
+// A hologram on a projector pad under a cyan beam, in glass with
+// scanlines: subclasses draw what it shows in DrawContent()
+class HologramView : public BView {
+public:
+						HologramView(const char* name);
+
+	virtual	void		Draw(BRect updateRect);
+	virtual	BSize		MinSize();
+	virtual	BSize		PreferredSize();
+	virtual	void		DrawContent(BRect frame) = 0;
 };
 
 // An engraved brass name plate

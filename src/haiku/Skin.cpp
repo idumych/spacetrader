@@ -855,6 +855,21 @@ DrawBackground(BView* view, BRect updateRect)
 }
 
 
+ClearView::ClearView(const char* name, BLayout* layout)
+	:
+	BView(name, B_WILL_DRAW | B_FULL_UPDATE_ON_RESIZE, layout)
+{
+	SetViewColor(B_TRANSPARENT_COLOR);
+}
+
+
+void
+ClearView::Draw(BRect updateRect)
+{
+	DrawBackground(this, updateRect);
+}
+
+
 ConsoleView::ConsoleView(const char* name)
 	:
 	Surface(name)
@@ -956,6 +971,16 @@ InsetView::SetLamp(bool on, rgb_color color)
 	fLampOn = on;
 	fLampColor = color;
 	Invalidate(BRect(0, 0, Bounds().right, TitleHeight()));
+}
+
+
+void
+InsetView::SetTitle(const char* title)
+{
+	if (fTitle == title)
+		return;
+	fTitle = title;
+	InvalidateSurface();
 }
 
 
@@ -1362,8 +1387,7 @@ SelectorView::SelectorView(const char* name, bool small)
 	fWhat(0)
 {
 	SetViewColor(B_TRANSPARENT_COLOR);
-	fPages = new BView("pages", 0, fCards);
-	fPages->SetViewColor(B_TRANSPARENT_COLOR);
+	fPages = new ClearView("pages", fCards);
 	BGroupLayout* layout = new BGroupLayout(B_HORIZONTAL, Px(5));
 	SetLayout(layout);
 	layout->SetInsets(Px(5), Px(5), Px(5), Px(6));
@@ -1658,6 +1682,85 @@ DialView::Draw(BRect updateRect)
 {
 	DrawBackground(this, updateRect);
 	DrawDial(this, Bounds(), fValue, fLabel.c_str(), fReadout.c_str());
+}
+
+
+// #pragma mark - HologramView
+
+
+HologramView::HologramView(const char* name)
+	:
+	BView(name, B_WILL_DRAW | B_FULL_UPDATE_ON_RESIZE)
+{
+	SetViewColor(B_TRANSPARENT_COLOR);
+}
+
+
+BSize
+HologramView::MinSize()
+{
+	return BSize(ceilf(Px(200)), ceilf(Px(120)));
+}
+
+
+BSize
+HologramView::PreferredSize()
+{
+	return BSize(ceilf(Px(330)), ceilf(Px(148)));
+}
+
+
+void
+HologramView::Draw(BRect updateRect)
+{
+	DrawBackground(this, updateRect);
+	BRect bounds = Bounds();
+	bounds.bottom -= 1;
+	float radius = Px(6);
+	PushState();
+	AlphaMode(this);
+	LowerLip(this, bounds, radius, 38);
+	SetHighColor(0, 0, 0);
+	FillRoundRect(bounds, radius, radius);
+	BRect glass = bounds.InsetByCopy(1, 1);
+	float w = glass.Width(), h = glass.Height();
+	BGradientRadial deep(BPoint(glass.left + w / 2, glass.top + h * 0.8f), std::max(w, h) * 0.65f);
+	deep.AddColor(Hex(0x0c3048), 0);
+	deep.AddColor(Hex(0x050c18), 204);
+	deep.AddColor(Hex(0x050c18), 255);
+	FillRoundRect(glass, radius - 1, radius - 1, deep);
+
+	// The beam rises from the pad and widens
+	BPoint pad(glass.left + w / 2, glass.bottom - h * 0.1f);
+	float padR = std::min(w * 0.15f, Px(48));
+	BPoint beam[4] = {
+		BPoint(pad.x - padR * 0.85f, pad.y), BPoint(pad.x + padR * 0.85f, pad.y),
+		BPoint(pad.x + w * 0.38f, glass.top + h * 0.07f),
+		BPoint(pad.x - w * 0.38f, glass.top + h * 0.07f)
+	};
+	BGradientLinear light(BPoint(pad.x, pad.y), BPoint(pad.x, glass.top + h * 0.07f));
+	light.AddColor(make_color(80, 220, 255, 140), 0);
+	light.AddColor(make_color(80, 220, 255, 0), 255);
+	FillPolygon(beam, 4, light);
+
+	float side = std::min(w * 0.6f, (h * 0.68f) * 100 / 60);
+	BRect frame(pad.x - side / 2, glass.top + h * 0.1f, pad.x + side / 2,
+		glass.top + h * 0.1f + side * 0.6f);
+	DrawContent(frame);
+
+	BGradientRadialFocus padFace(pad, padR, BPoint(pad.x, pad.y - Px(3)));
+	padFace.AddColor(Hex(0xbff4ff), 0);
+	padFace.AddColor(Hex(0x2aa8d8), 128);
+	padFace.AddColor(Hex(0x0a2a44), 255);
+	FillEllipse(pad, padR, padR / 6, padFace);
+	SetHighColor(159, 232, 255);
+	StrokeEllipse(pad, padR, padR / 6);
+	SetHighColor(120, 230, 255, 100);
+	StrokeEllipse(pad, padR * 1.3f, padR * 1.3f / 6 + Px(2));
+
+	DrawScanlines(this, glass.InsetByCopy(2, 2), 60);
+	InnerShadow(this, glass, radius - 1, 200);
+	PopState();
 }
 
 
