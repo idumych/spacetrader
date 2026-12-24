@@ -1,9 +1,9 @@
 # Space Trader
 
 **Trade, fight and fly your way to a fortune among 120 star systems**, natively on
-[Renku OS](https://github.com/RenkuOS/Source) (a fork of Haiku). Packages for
-[VitruvianOS](https://v-os.dev) (V\OS), a BeOS-like OS based on Linux, and for Linux
-through [Hokku](https://github.com/idumych/hokku) are planned.
+[Renku OS](https://github.com/RenkuOS/Source) (a fork of Haiku), on
+[VitruvianOS](https://v-os.dev) (V\OS), a BeOS-like OS based on Linux, and on Linux
+through [Hokku](https://github.com/idumych/hokku).
 
 A port of Pieter Spronck's Space Trader 1.2.2 for Palm OS. You start with a Gnat,
 1000 credits and a galaxy of systems that each want different goods. Buy cheap,
@@ -13,11 +13,17 @@ rules; the screens are a new front end written against the BeAPI, drawn as a
 trading console: riveted metal panels, a glowing star chart, green LCD readouts,
 seven-segment counters, a hull gauge and a big Warp button.
 
-> **Nothing is released yet.** Releases will appear on the
-> [releases page](https://github.com/idumych/spacetrader/releases), starting with a
-> Renku OS x86_64 package (`pkgman install ./spacetrader-<V>-1-x86_64.hpkg`).
-> Until then, [build it](#building) on Renku OS. [Status](#status) says what has
-> been tested.
+> **[Download Space Trader 0.1.0](https://github.com/idumych/spacetrader/releases/latest)**
+>
+> | Platform | File | Install |
+> |---|---|---|
+> | Renku OS x86_64 | `spacetrader-0.1.0-1-x86_64.hpkg` | `pkgman install ./spacetrader-0.1.0-1-x86_64.hpkg` |
+> | Renku OS arm64 | `spacetrader-0.1.0-1-arm64.hpkg` | `pkgman install ./spacetrader-0.1.0-1-arm64.hpkg` |
+> | VitruvianOS 0.7, amd64 / arm64 | `spacetrader_0.1.0-1_amd64.deb` / `_arm64.deb` | `sudo apt install ./spacetrader_0.1.0-1_amd64.deb` |
+> | Linux x86_64 / aarch64 (glibc 2.39+) | `SpaceTrader-0.1.0-x86_64.AppImage` / `-aarch64.AppImage` | `chmod +x SpaceTrader-0.1.0-x86_64.AppImage && ./SpaceTrader-0.1.0-x86_64.AppImage` |
+>
+> Every file is listed with its checksum in `SHA256SUMS` on the release page.
+> [Platforms](#platforms) says how each was tested.
 
 ## Where it comes from
 
@@ -94,6 +100,8 @@ Taken on Renku OS x86_64 in a VM.
 | **Newspaper**: the local headlines | **Bank**: loans and insurance |
 | ![The Settings window](docs/screenshots/renku-settings.png) | ![The New commander window with skill points shared out](docs/screenshots/renku-new-commander.png) |
 | **Settings**: the original's options in one window | **New commander**: name, difficulty and skills |
+| ![The main window on VitruvianOS, with the chart and the Market tab](docs/screenshots/vos-main-market.png) | ![The main window on Linux through Hokku, with the System tab](docs/screenshots/linux-system.png) |
+| **VitruvianOS**: the same console on V\OS 0.7 | **Linux**: the AppImage, drawn by Hokku |
 
 ## Status
 
@@ -107,9 +115,7 @@ Taken on Renku OS x86_64 in a VM.
 | Encounters | Works on Renku: police (with lights), traders, pirates, fights, bounty, scooping, explosions tested |
 | Plunder, jettison, special events, newspaper, settings, new commander | Work on Renku: tested by hand |
 | High scores, retiring, game-over screens, hiring and firing crew, snapshots | Works on Renku |
-| `.hpkg` package | Not yet |
-| `.deb` packages for VitruvianOS | Not yet |
-| AppImage for Linux | Not yet |
+| Packages | Built in GitHub CI: the Renku `.hpkg`s cross-compiled against Renku's own packages, the `.deb`s against a VitruvianOS SDK, the AppImages with Hokku |
 
 **Where it differs from the original:** the docked screens are tabs beside the chart
 instead of separate screens; the whole window is drawn as a console instead of the
@@ -122,10 +128,12 @@ console too; alerts and the amount dialogs are plain Haiku ones.
 
 | Platform | State |
 |---|---|
-| Renku OS x86_64 | Builds and runs; tested by hand in a VM |
-| Renku OS arm64 | Not built yet |
-| VitruvianOS, amd64 and arm64 | Not built yet |
-| Linux (through Hokku), x86_64 and aarch64 | Not built yet |
+| Renku OS x86_64 | Tested by hand in a VM; the 0.1.0 package installed and run there |
+| Renku OS arm64 | The 0.1.0 package installed and run on Renku's arm64 nightly in an emulated VM |
+| VitruvianOS 0.7, amd64 | The 0.1.0 package installed and run in a VM |
+| VitruvianOS 0.7, arm64 | The 0.1.0 package installed and run in an emulated VM |
+| Linux x86_64 | The AppImage started under X11 and Wayland in CI and here, with a saved game |
+| Linux aarch64 | The AppImage started under X11 and Wayland in CI on arm64 runners |
 
 ## Using it
 
@@ -147,7 +155,8 @@ Saved games and high scores are in `~/config/settings/Space Trader`.
 
 ## Building
 
-On Renku OS (or Haiku), with `gcc`, `make` and `haiku_devel` installed:
+Release packages are built in GitHub CI (`.github/workflows/`). By hand, on
+Renku OS (or Haiku), with `gcc`, `make` and `haiku_devel` installed:
 
     make            # ./SpaceTrader
     make install    # copies it to ~/config/non-packaged/apps
