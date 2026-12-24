@@ -62,7 +62,9 @@ public:
 
 	virtual void ReadyToRun()
 	{
-		BRect frame = LoadWindowFrame(BRect(60, 60, 1160, 720));
+		// The first time, the window opens at its minimum size (it grows to
+		// it), which fits a 1024x768 screen
+		BRect frame = LoadWindowFrame(BRect(8, 32, 808, 632));
 		MainWindow* window = new MainWindow(frame);
 		gMainWindow = BMessenger(window);
 		gMainWindowPointer = window;
