@@ -9,7 +9,9 @@ A port of Pieter Spronck's Space Trader 1.2.2 for Palm OS. You start with a Gnat
 1000 credits and a galaxy of systems that each want different goods. Buy cheap,
 sell dear, upgrade your ship, and decide what to do about the police, the pirates
 and the traders you meet on the way. The original game code runs unchanged in its
-rules; the screens are a new front end written against the BeAPI.
+rules; the screens are a new front end written against the BeAPI, drawn as a
+trading console: riveted metal panels, a glowing star chart, green LCD readouts,
+seven-segment counters, a hull gauge and a big Warp button.
 
 > **Nothing is released yet.** Releases will appear on the
 > [releases page](https://github.com/idumych/spacetrader/releases), starting with a
@@ -32,10 +34,12 @@ line endings.
   still makes. Prices, encounters, quests, special events and scoring all come
   from it.
 - **The screens are new:** `src/haiku/` is a native front end that lays the game
-  out for a desktop: the galactic chart and the docked screens side by side in one
-  window, and encounters in a window of their own.
-- **The art is new:** the ships, the chart, the encounter animations and the app
-  icon are new vector drawings. The original's pictures, by Alexander Lawrence, are
+  out for a desktop as one console: the galactic chart, the target's LCD and the
+  Warp button on the left, the docked screens behind lit tab keys on the right, a
+  status strip of counters and gauges along the bottom, and encounters in a
+  porthole window of their own.
+- **The art is new:** the ships, the chart, the console panels, the encounter
+  animations and the app icon are new, drawn in code. The original's pictures, by Alexander Lawrence, are
   **not** used and are not covered by the GPL, so the Palm resource files are not in
   this repository.
 
@@ -61,8 +65,10 @@ settings in `~/config/settings/Space Trader`.
 **Encounters**
 - **Police, pirates and traders** in their own window: attack, flee, surrender,
   submit to inspection, bribe, trade or ignore, as in the original.
-- **Animated fights:** laser bolts coloured by weapon, shield flashes, hull hits with
-  sparks, damage marks on the hull, ships that explode, and police lights.
+- **Animated fights** seen through a porthole: laser bolts coloured by weapon,
+  shield bubbles that flash when hit, hull hits with sparks, damage marks on the
+  hull, ships that explode into debris, and police lights; LED bars for both
+  ships' hull and shields, and the log in a green terminal.
 - **Plunder** a beaten ship, and jettison cargo when you need the room.
 
 **The rest of the game**
@@ -78,11 +84,13 @@ Taken on Renku OS x86_64 in a VM.
 |---|---|
 | ![The welcome screen with a Wasp over a star field](docs/screenshots/renku-welcome.png) | ![The galactic chart next to the Market tab](docs/screenshots/renku-main-market.png) |
 | **Welcome**: the first screen of a new install | **Chart and market**: a target picked, its prices beside this system's |
-| ![A police Firefly with its lights on summons the player to an inspection](docs/screenshots/renku-police.png) | ![A fight with a pirate Bumblebee](docs/screenshots/renku-fight.png) |
-| **Police**: an inspection, lights flashing | **Pirates**: a fight with a pirate Bumblebee |
+| ![A police Firefly with its lights on summons the player to an inspection](docs/screenshots/renku-police.png) | ![A pirate Gnat explodes under the player's laser](docs/screenshots/renku-explosion.png) |
+| **Police**: an inspection, lights flashing | **Pirates**: a pirate Gnat explodes |
+| ![The Bounty alert over the pirate's debris](docs/screenshots/renku-bounty.png) | ![The Plunder window with the victim's cargo](docs/screenshots/renku-plunder.png) |
+| **Bounty**: 300 credits for the pirate | **Plunder**: steal from a ship that surrendered |
 | ![The Shipyard's list of ships for sale, with the Hornet's details](docs/screenshots/renku-shipyard-ships.png) | ![The Commander tab's status page](docs/screenshots/renku-commander.png) |
 | **Shipyard**: ships for sale, with trade-in prices | **Commander**: skills, money, kills and record |
-| ![The State Tribune newspaper](docs/screenshots/renku-news.png) | ![The Bank tab with a loan taken](docs/screenshots/renku-bank.png) |
+| ![The Objectivist newspaper](docs/screenshots/renku-news.png) | ![The Bank tab with a loan taken](docs/screenshots/renku-bank.png) |
 | **Newspaper**: the local headlines | **Bank**: loans and insurance |
 | ![The Settings window](docs/screenshots/renku-settings.png) | ![The New commander window with skill points shared out](docs/screenshots/renku-new-commander.png) |
 | **Settings**: the original's options in one window | **New commander**: name, difficulty and skills |
@@ -104,8 +112,10 @@ Taken on Renku OS x86_64 in a VM.
 | AppImage for Linux | Not yet |
 
 **Where it differs from the original:** the docked screens are tabs beside the chart
-instead of separate screens; encounters have animated fights; labels are in sentence
-case; all pictures are new.
+instead of separate screens; the whole window is drawn as a console instead of the
+Palm's black-and-white forms; encounters have animated fights; labels are in
+sentence case; all pictures are new. Dialogs, alerts, the newspaper and the Settings
+window are still plain Haiku windows.
 
 ## Platforms
 
