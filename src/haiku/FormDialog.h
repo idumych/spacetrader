@@ -41,6 +41,15 @@ BString SentenceCase(const char* label);
 // window, so clicking either can't bury it
 void StayAboveCaller(BWindow* dialog);
 
+// While one exists, StayAboveCaller keeps the dialogs it opens above this one
+class OpenDialog {
+public:
+						OpenDialog(BWindow* dialog);
+						~OpenDialog();
+private:
+			BWindow*	fDialog;
+};
+
 // Waits for the semaphore, keeping the calling window drawn (as BAlert::Go)
 void WaitKeepingWindowDrawn(sem_id sem);
 

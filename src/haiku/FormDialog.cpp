@@ -46,6 +46,25 @@ SentenceCase(const char* label)
 }
 
 
+// Dialogs whose Go() loop is running, oldest first. Only the thread running
+// the game code opens dialogs, so this needs no lock.
+static std::vector<BWindow*> sOpenDialogs;
+
+
+OpenDialog::OpenDialog(BWindow* dialog)
+	:
+	fDialog(dialog)
+{
+	sOpenDialogs.push_back(dialog);
+}
+
+
+OpenDialog::~OpenDialog()
+{
+	sOpenDialogs.erase(std::find(sOpenDialogs.begin(), sOpenDialogs.end(), fDialog));
+}
+
+
 void
 StayAboveCaller(BWindow* dialog)
 {
@@ -56,6 +75,12 @@ StayAboveCaller(BWindow* dialog)
 	dialog->AddToSubset(caller);
 	if (gMainWindowPointer != NULL && gMainWindowPointer != caller)
 		dialog->AddToSubset(gMainWindowPointer);
+	// An alert or dialog opened from inside another dialog's loop (the
+	// jettison dialog's warnings) must stay above that dialog too
+	for (BWindow* open : sOpenDialogs) {
+		if (open != dialog && open != caller)
+			dialog->AddToSubset(open);
+	}
 	dialog->Unlock();
 }
 
@@ -304,7 +329,10 @@ FormDialog::Go()
 	CenterOnScreen();
 	StayAboveCaller(this);
 	Show();
-	WaitKeepingWindowDrawn(fDone);
+	{
+		OpenDialog open(this);
+		WaitKeepingWindowDrawn(fDone);
+	}
 	int result = fResult;
 	Lock();
 	Quit();

@@ -8,7 +8,6 @@
 #include <TextView.h>
 
 #include <algorithm>
-#include <stdio.h>
 #include <string>
 #include <vector>
 

@@ -2,16 +2,13 @@
 
 #include <Alert.h>
 #include <Application.h>
-#include <Button.h>
 #include <CardLayout.h>
 #include <LayoutBuilder.h>
 #include <MenuBar.h>
 #include <MenuItem.h>
-#include <SeparatorView.h>
 #include <StringView.h>
 #include <TabView.h>
 
-#include <stdio.h>
 #include <string>
 
 #include "ChartView.h"

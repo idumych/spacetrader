@@ -70,9 +70,10 @@ private:
 
 DumpCargoDialog::DumpCargoDialog()
 	:
-	BWindow(BRect(0, 0, 100, 100), FindForm(DumpCargoForm)->title, B_TITLED_WINDOW_LOOK,
-		B_MODAL_APP_WINDOW_FEEL, B_NOT_RESIZABLE | B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE
-			| B_AUTO_UPDATE_SIZE_LIMITS | B_CLOSE_ON_ESCAPE),
+	BWindow(BRect(0, 0, 100, 100), SentenceCase(FindForm(DumpCargoForm)->title),
+		B_TITLED_WINDOW_LOOK, B_MODAL_APP_WINDOW_FEEL,
+		B_NOT_RESIZABLE | B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE | B_AUTO_UPDATE_SIZE_LIMITS
+			| B_CLOSE_ON_ESCAPE),
 	fChosen(create_sem(0, "dump cargo")),
 	fBusy(false),
 	fAction(kDone),
@@ -162,6 +163,7 @@ DumpCargoDialog::Go()
 	CenterOnScreen();
 	StayAboveCaller(this);
 	Show();
+	OpenDialog open(this);
 	for (;;) {
 		WaitKeepingWindowDrawn(fChosen);
 		if (fAction == kDone)
