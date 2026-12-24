@@ -30,6 +30,8 @@ void FormSetObjectText(FormPtr form, int index, const char* text);
 // The form of the current screen (FrmGotoForm), for the original code that
 // shows and hides its buttons; NULL before the first FrmGotoForm
 FormPtr ScreenForm(void);
+// Counts FrmGotoForm calls, so the front end can tell that the game moved on
+extern int gFormGeneration;
 
 // Text the original drew on the current screen with DrawChars, in drawing
 // order; EraseRectangle removes what it covers. Cleared by FrmGotoForm and

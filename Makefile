@@ -25,7 +25,7 @@ COSMOE_ROOT ?= /usr
 
 # All .cpp files, with their directories. Header dirs go in INCLUDES.
 SRCS     := $(wildcard src/haiku/*.cpp)
-INCLUDES := src/haiku src/core
+INCLUDES := src/haiku src/core src/core/palm
 # The game itself: Space Trader 1.2.2's C code on a small Palm OS shim
 CORE_SRCS := $(addprefix src/core/,Global.c Math.c Money.c Fuel.c Skill.c ShipPrice.c \
              Bank.c Shipyard.c BuyShipEvent.c Cargo.c Encounter.c Traveler.c \
@@ -41,7 +41,7 @@ override CFLAGS += -std=gnu99 -fno-builtin -Isrc/core/palm -Isrc/core -Wall \
 # An app that uses B_TRANSLATE needs -llocalestub (Haiku and Hokku both ship it).
 APP_LIBS :=
 # Files the .rdef imports (icons, PNG resources), so changing one rebuilds
-RSRC_DEPS :=
+RSRC_DEPS := icon.rdef
 
 # Header dirs for V\OS builds only, e.g. src/vos with a copy of V\OS's private
 # AboutWindow.h (references/vitruvianos.md § About window). V\OS builds define APP_VOS.

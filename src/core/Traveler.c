@@ -105,7 +105,7 @@ long InsuranceMoney( void )
 // *************************************************************************
 // Standard price calculation
 // *************************************************************************
-static long StandardPrice( char Good, char Size, char Tech, char Government, int Resources )
+long StandardPrice( char Good, char Size, char Tech, char Government, int Resources )
 {
     long Price;
 
@@ -150,7 +150,7 @@ static long StandardPrice( char Good, char Size, char Tech, char Government, int
 // *************************************************************************
 // What you owe the mercenaries daily
 // *************************************************************************
-static int MercenaryMoney( void )
+int MercenaryMoney( void )
 {
 	int i, ToPay;
 	
@@ -165,7 +165,7 @@ static int MercenaryMoney( void )
 // *************************************************************************
 // Calculate wormhole tax to be paid between systems a and b
 // *************************************************************************
-static long WormholeTax( int a, int b )
+long WormholeTax( int a, int b )
 {
 	if (WormholeExists( a, b ))
 		return( Shiptype[Ship.Type].CostOfFuel * 25L );

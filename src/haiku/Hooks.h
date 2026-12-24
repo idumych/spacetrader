@@ -1,0 +1,29 @@
+// The front end's side of the core's ui_* hooks (src/core/UiHooks.h)
+#ifndef HOOKS_H
+#define HOOKS_H
+
+#include <Autolock.h>
+#include <Locker.h>
+#include <Messenger.h>
+
+// Every call into the game core holds this lock: the main window and the
+// encounter window run in threads of their own.
+extern BLocker gCoreLock;
+typedef BAutolock CoreLocker;
+
+// Where ui_goto_form sends kMsgShowForm
+extern BMessenger gMainWindow;
+
+class EncounterView;
+// The encounter view that animates ui_shot, while an encounter is shown
+extern EncounterView* gEncounterView;
+
+// A window whose content shows game state and can redraw it at once, so an
+// alert never covers a screen that is out of date
+class GameWindow {
+public:
+	virtual			~GameWindow() {}
+	virtual	void	UpdateFromGame() = 0;
+};
+
+#endif

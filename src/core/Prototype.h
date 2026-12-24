@@ -43,7 +43,9 @@ extern Boolean ShipYardFormHandleEvent( EventPtr eventP );
 extern long GetHullStrength( void );
 
 // Math.c
+#ifndef __cplusplus	// clashes with the C++ library's sqrt
 extern int sqrt( int _a );
+#endif
 extern long SqrDistance( SOLARSYSTEM _a, SOLARSYSTEM _b );
 extern long RealDistance( SOLARSYSTEM _a, SOLARSYSTEM _b );
 extern UInt16 Rand();
@@ -196,8 +198,18 @@ void CreateShip( int _Index );
 void BuyShip( int _Index );
 void DetermineShipPrices( void );
 void LoadHighScores( void );
+void ClearHighScores( void );
 void DeterminePrices( Byte _SystemID );
 void DrawSystemInformationForm( void );
+int GetAmountToSell( int _Index, Byte _Operation );
+int GetAmountForFuel( void );
+int GetAmountForRepairs( void );
+void EncounterButtons( void );
+long TotalShields( SHIP* _Sh );
+long TotalShieldStrength( SHIP* _Sh );
+long StandardPrice( char _Good, char _Size, char _Tech, char _Government, int _Resources );
+int MercenaryMoney( void );
+long WormholeTax( int _a, int _b );
 Boolean LoadGame( int State );
 int GetBitmapWidth( BitmapPtr BmpPtr );
 int GetBitmapHeight( BitmapPtr BmpPtr );

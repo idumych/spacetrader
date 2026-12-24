@@ -50,6 +50,7 @@ UInt16 FrmCustomAlert(UInt16 alertId, const Char* s1, const Char* s2, const Char
 }
 
 static FormPtr sScreenForm;
+int gFormGeneration;
 
 FormPtr ScreenForm(void)
 {
@@ -70,6 +71,7 @@ void FrmGotoForm(UInt16 formId)
 	if (sScreenForm != NULL)
 		FrmDeleteForm(sScreenForm);
 	sScreenForm = FrmInitForm(formId);
+	gFormGeneration++;
 	ClearScreenText();
 	ui_goto_form(formId);
 }

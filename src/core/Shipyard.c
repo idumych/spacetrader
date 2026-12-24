@@ -51,8 +51,7 @@
 // *************************************************************************
 // Let the commander indicate how much he wants to spend on repairs
 // *************************************************************************
-#ifdef PALM_UI
-static int GetAmountForRepairs( void )
+int GetAmountForRepairs( void )
 {
 	FormPtr frm;
 	int d, Amount;
@@ -78,15 +77,12 @@ static int GetAmountForRepairs( void )
 		return( 0 );
 	
 	return( Amount );
-}
-#endif
-	
+}	
 
 // *************************************************************************
 // Let the commander indicate how much he wants to spend on fuel
 // *************************************************************************
-#ifdef PALM_UI
-static int GetAmountForFuel( void )
+int GetAmountForFuel( void )
 {
 	FormPtr frm;
 	int d, Amount;
@@ -112,9 +108,7 @@ static int GetAmountForFuel( void )
 		return( 0 );
 	
 	return( Amount );
-}
-#endif
-	
+}	
 
 
 // *************************************************************************

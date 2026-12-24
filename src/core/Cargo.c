@@ -81,8 +81,7 @@ static char QtyBuf[MAXTRADEITEM][4];  // This variable cannot be moved without
 // Let the commander indicate how many he wants to sell or dump
 // Operation is SELLCARGO or DUMPCARGO
 // *************************************************************************
-#ifdef PALM_UI
-static int GetAmountToSell( int Index, Byte Operation  )
+int GetAmountToSell( int Index, Byte Operation  )
 {
 	FormPtr frm;
 	int d, Amount;
@@ -192,9 +191,7 @@ static int GetAmountToSell( int Index, Byte Operation  )
 		return( 0 );
 	
 	return( Amount );
-}
-#endif
-	
+}	
 
 // *************************************************************************
 // Determines if a given ship is carrying items that can be bought or sold
@@ -300,7 +297,6 @@ int GetRandomTradeableItem (SHIP *sh, Byte Operation)
 // *************************************************************************
 // Let the commander indicate how many he wants to buy
 // *************************************************************************
-#ifdef PALM_UI
 int GetAmountToBuy( int Index )       // used in Traveler.c also
 {
 	FormPtr frm;
@@ -357,9 +353,7 @@ int GetAmountToBuy( int Index )       // used in Traveler.c also
 		return( 0 );
 	
 	return( Amount );
-}
-#endif
-	
+}	
 
 
 // *************************************************************************
@@ -844,7 +838,6 @@ void PlunderCargo( int Index, int Amount )
 // *************************************************************************
 // Let the commander indicate how many he wants to plunder
 // *************************************************************************
-#ifdef PALM_UI
 int GetAmountToPlunder( int Index )
 {
 	FormPtr frm;
@@ -881,9 +874,7 @@ int GetAmountToPlunder( int Index )
 		return( 0 );
 	
 	return( Amount );
-}
-#endif
-	
+}	
 
 
 // *************************************************************************
