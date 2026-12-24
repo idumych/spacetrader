@@ -1,11 +1,8 @@
 // The Shipyard tab: the original's Ship Yard, Buy Ship, Ship Information,
 // Buy Equipment and Sell Equipment screens, as pages of one tab
-#include <Box.h>
-#include <Button.h>
 #include <GridLayout.h>
 #include <LayoutBuilder.h>
-#include <StringView.h>
-#include <TabView.h>
+#include <SpaceLayoutItem.h>
 #include <Window.h>
 
 #include <string>
@@ -14,7 +11,10 @@
 #include "Messages.h"
 #include "Panel.h"
 #include "ShipArt.h"
+#include "Skin.h"
 #include "Game.h"
+
+using namespace Skin;
 
 namespace {
 
@@ -29,23 +29,85 @@ const int kEquipmentTypes = MAXWEAPONTYPE + MAXSHIELDTYPE + MAXGADGETTYPE;
 const int kEquipmentSlots = MAXWEAPON + MAXSHIELD + MAXGADGET;
 
 
-BStringView*
-Cell(const char* text = "", bool right = true)
+Label*
+Cell(const char* text = "", bool right = true, Style style = kStyleWhite, bool bold = false)
 {
-	BStringView* view = new BStringView("cell", text);
+	Label* view = new Label("cell", text, style, bold);
 	view->SetAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT);
 	view->SetExplicitAlignment(BAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT,
 		B_ALIGN_VERTICAL_CENTER));
+	view->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 	return view;
 }
 
 
-BStringView*
+// A cell at least as wide as `widest`, so the columns keep their width
+Label*
+FixedCell(const char* widest, bool right = true, Style style = kStyleWhite, bool bold = true)
+{
+	Label* view = Cell("", right, style, bold);
+	BFont font;
+	view->GetFont(&font);
+	view->SetExplicitMinSize(BSize(ceilf(font.StringWidth(widest)), B_SIZE_UNSET));
+	return view;
+}
+
+
+// A line of text in an inset: it takes the inset's width but doesn't ask for it
+Label*
+Line(Style style = kStyleText)
+{
+	Label* view = Cell("", false, style);
+	view->SetExplicitMinSize(BSize(Px(60), B_SIZE_UNSET));
+	return view;
+}
+
+
+Label*
 Heading(const char* text, bool right = false)
 {
-	BStringView* view = Cell(text, right);
-	BFont bold(be_bold_font);
-	view->SetFont(&bold);
+	Label* view = Cell(text, right, kStyleHeading);
+	return view;
+}
+
+
+// A section heading in a table: amber, bold
+Label*
+Section(const char* text)
+{
+	return Cell(text, false, kStyleAmber, true);
+}
+
+
+// Cash, as on the original's screens: a readout with a label
+BView*
+CashReadout(SevenSegmentView* readout, bool stacked)
+{
+	Label* label = new Label("cash label", "Cash", kStyleEngraved);
+	Label* cr = new Label("cr", "cr.", kStyleEngraved);
+	BView* view = new ClearView("cash");
+	if (stacked) {
+		label->SetAlignment(B_ALIGN_CENTER);
+		cr->SetAlignment(B_ALIGN_CENTER);
+		label->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+		cr->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+		BLayoutBuilder::Group<>(view, B_VERTICAL, Px(6))
+			.AddGlue()
+			.Add(label)
+			.AddGroup(B_HORIZONTAL, 0)
+				.AddGlue()
+				.Add(readout)
+				.AddGlue()
+			.End()
+			.Add(cr)
+			.AddGlue();
+	} else {
+		BLayoutBuilder::Group<>(view, B_HORIZONTAL, Px(6))
+			.AddGlue()
+			.Add(label)
+			.Add(readout)
+			.Add(cr);
+	}
 	return view;
 }
 
@@ -107,19 +169,16 @@ EquipmentName(int i)
 }
 
 
-class ShipPicture : public BView {
+// A ship as a hologram on the projector
+class ShipHologram : public HologramView {
 public:
-	ShipPicture(ShipColors colors, BHandler* drawn = NULL)
+	ShipHologram(ShipColors colors, BHandler* drawn = NULL)
 		:
-		BView("ship", B_WILL_DRAW | B_FULL_UPDATE_ON_RESIZE),
+		HologramView("ship"),
 		fType(0),
 		fColors(colors),
 		fDrawn(drawn)
 	{
-		SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
-		float size = be_plain_font->Size();
-		SetExplicitMinSize(BSize(size * 10, size * 6));
-		SetExplicitPreferredSize(BSize(size * 14, size * 8.4f));
 	}
 
 	void SetType(int type)
@@ -130,9 +189,9 @@ public:
 		}
 	}
 
-	virtual void Draw(BRect updateRect)
+	virtual void DrawContent(BRect frame)
 	{
-		DrawShip(this, Bounds().InsetByCopy(4, 4), fType, fColors, false);
+		DrawShip(this, frame, fType, fColors, false);
 		// The original warned about tribbles when the Buy Ship screen was drawn
 		if (fDrawn != NULL && Ship.Tribbles > 0 && !TribbleMessage) {
 			BMessage message(kMsgPanelButton);
@@ -148,6 +207,40 @@ private:
 };
 
 
+// The Hull inset, with its dial in the top right corner (drawn on the
+// inset, so the text below can take the inset's whole width)
+class HullInset : public InsetView {
+public:
+	HullInset()
+		:
+		InsetView("hull", "Hull"),
+		fValue(1)
+	{
+	}
+
+	void SetValue(float value, const char* readout)
+	{
+		if (value == fValue && fReadout == readout)
+			return;
+		fValue = value;
+		fReadout = readout;
+		InvalidateSurface();
+	}
+
+	virtual void DrawSurface(BView* view, BRect updateRect)
+	{
+		InsetView::DrawSurface(view, updateRect);
+		float size = Px(64);
+		BRect dial(Bounds().right - Px(10) - size, Px(8), Bounds().right - Px(10), Px(8) + size);
+		DrawDial(view, dial, fValue, "Hull", fReadout.c_str());
+	}
+
+private:
+	float fValue;
+	std::string fReadout;
+};
+
+
 class ShipyardPanel : public Panel {
 public:
 						ShipyardPanel();
@@ -159,7 +252,9 @@ public:
 	virtual	void		ShowSubScreen(int formId);
 
 private:
-			BButton*	_Button(const char* label, Action action, int item = 0);
+			Key*		_Key(const char* label, Action action, int item = 0,
+							KeyColor color = kKeyAmber);
+			BView*		_Page(const char* name);
 			BView*		_ServicePage();
 			BView*		_ShipsPage();
 			BView*		_BuyEquipmentPage();
@@ -173,51 +268,55 @@ private:
 			void		_BuyEquipment(int i);
 			void		_SellEquipment(int slot);
 
-			BTabView*	fPages;
+			SelectorView*	fPages;
 			BList		fButtons;
+			SevenSegmentView*	fCash[kPageCount];
 
 			// Ship yard
-			ShipPicture*	fOwnShip;
-			BStringView*	fFuel;
-			BStringView*	fFuelCost;
-			BStringView*	fHull;
-			BStringView*	fRepairCost;
-			BStringView*	fNewShips;
-			BStringView*	fPod;
-			BButton*	fBuyFuel;
-			BButton*	fFillTank;
-			BButton*	fRepair;
-			BButton*	fFullRepair;
-			BButton*	fShowShips;
-			BButton*	fBuyPod;
+			ShipHologram*	fOwnShip;
+			InsetView*	fFuelInset;
+			HullInset*	fHullInset;
+			InsetView*	fShipsInset;
+			InsetView*	fPodInset;
+			LedBarView*	fFuelBar;
+			Label*		fFuel;
+			Label*		fFuelCost;
+			Label*		fHull;
+			Label*		fRepairCost;
+			Label*		fNewShips;
+			Label*		fPod;
+			Key*		fBuyFuel;
+			Key*		fFillTank;
+			Key*		fRepair;
+			Key*		fFullRepair;
+			Key*		fShowShips;
+			Key*		fBuyPod;
 
 			// Buy ship, ship information
-			BStringView*	fShipName[MAXSHIPTYPE];
-			BStringView*	fShipPrice[MAXSHIPTYPE];
-			BButton*	fBuyShip[MAXSHIPTYPE];
-			ShipPicture*	fInfoShip;
-			BBox*		fInfoBox;
-			BStringView*	fInfoSize;
-			BStringView*	fInfoBays;
-			BStringView*	fInfoRange;
-			BStringView*	fInfoHull;
-			BStringView*	fInfoWeapons;
-			BStringView*	fInfoShields;
-			BStringView*	fInfoGadgets;
-			BStringView*	fInfoCrew;
+			Label*		fShipName[MAXSHIPTYPE];
+			Label*		fShipPrice[MAXSHIPTYPE];
+			Key*		fBuyShip[MAXSHIPTYPE];
+			ShipHologram*	fInfoShip;
+			InsetView*	fInfoBox;
+			Label*		fInfoSize;
+			Label*		fInfoBays;
+			Label*		fInfoRange;
+			Label*		fInfoHull;
+			Label*		fInfoWeapons;
+			Label*		fInfoShields;
+			Label*		fInfoGadgets;
+			Label*		fInfoCrew;
 
 			// Buy equipment
-			BStringView*	fEquipmentPrice[kEquipmentTypes];
-			BButton*	fBuyEquipment[kEquipmentTypes];
-			BStringView*	fSlots[3];
+			Label*		fEquipmentPrice[kEquipmentTypes];
+			Key*		fBuyEquipment[kEquipmentTypes];
+			Label*		fSlots[3];
 
 			// Sell equipment
-			BStringView*	fNone[3];
-			BStringView*	fSlotName[kEquipmentSlots];
-			BStringView*	fSlotPrice[kEquipmentSlots];
-			BButton*	fSell[kEquipmentSlots];
-
-			BStringView*	fCash;
+			Label*		fNone[3];
+			Label*		fSlotName[kEquipmentSlots];
+			Label*		fSlotPrice[kEquipmentSlots];
+			Key*		fSell[kEquipmentSlots];
 };
 
 
@@ -225,79 +324,125 @@ ShipyardPanel::ShipyardPanel()
 	:
 	Panel("Shipyard")
 {
-	fPages = new BTabView("pages", B_WIDTH_FROM_LABEL);
-	fPages->AddTab(_ServicePage());
-	fPages->AddTab(_ShipsPage());
-	fPages->AddTab(_BuyEquipmentPage());
-	fPages->AddTab(_SellEquipmentPage());
-	fCash = Cell();
+	for (int i = 0; i < kPageCount; i++)
+		fCash[i] = new SevenSegmentView("cash", 6, kGreen, i == kPageService ? 24 : 20);
+	fPages = new SelectorView("pages", true);
+	fPages->AddTab("Ship yard", _ServicePage());
+	fPages->AddTab("Ships", _ShipsPage());
+	fPages->AddTab("Buy equipment", _BuyEquipmentPage());
+	fPages->AddTab("Sell equipment", _SellEquipmentPage());
 
-	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
+	BLayoutBuilder::Group<>(this, B_VERTICAL, Px(10))
+		.SetInsets(Px(14), Px(14), Px(14), Px(17))
 		.Add(fPages)
-		.AddGroup(B_HORIZONTAL)
-			.AddGlue()
-			.Add(fCash)
-		.End();
+		.Add(fPages->Pages(), 1);
 }
 
 
-BButton*
-ShipyardPanel::_Button(const char* label, Action action, int item)
+Key*
+ShipyardPanel::_Key(const char* label, Action action, int item, KeyColor color)
 {
 	BMessage* message = new BMessage(kMsgPanelButton);
 	message->AddInt32("action", action);
 	message->AddInt32("item", item);
-	BButton* button = new BButton(label, message);
-	fButtons.AddItem(button);
-	return button;
+	Key* key = new Key(label, message, color);
+	BFont font(be_bold_font);
+	font.SetSize(be_plain_font->Size() * 11.5f / 12);
+	key->SetFont(&font);
+	fButtons.AddItem(key);
+	return key;
+}
+
+
+BView*
+ShipyardPanel::_Page(const char* name)
+{
+	BView* page = new ClearView(name);
+	return page;
 }
 
 
 BView*
 ShipyardPanel::_ServicePage()
 {
-	BView* page = new BView("Ship yard", 0);
-	fOwnShip = new ShipPicture(kShipCommander);
-	fFuel = Cell("", false);
-	fFuelCost = Cell("", false);
-	fHull = Cell("", false);
-	fRepairCost = Cell("", false);
-	fNewShips = Cell("", false);
-	fPod = Cell("", false);
-	fBuyFuel = _Button("Buy fuel" B_UTF8_ELLIPSIS, kBuyFuel);
-	fFillTank = _Button("Fill tank", kFillTank);
-	fRepair = _Button("Repair" B_UTF8_ELLIPSIS, kRepair);
-	fFullRepair = _Button("Full repair", kFullRepair);
-	fShowShips = _Button("Buy new ship", kShowShips);
-	fBuyPod = _Button("Buy escape pod", kEscapePod);
+	BView* page = _Page("Ship yard");
+	fOwnShip = new ShipHologram(kShipCommander);
+	fFuelBar = new LedBarView("fuel", 14, 206, 12);
+	fFuel = Line();
+	fFuelCost = Line(kStyleSoft);
+	fHull = Line();
+	fRepairCost = Line(kStyleSoft);
+	fNewShips = Line();
+	fPod = Line();
+	fBuyFuel = _Key("Buy fuel" B_UTF8_ELLIPSIS, kBuyFuel);
+	fFillTank = _Key("Fill tank", kFillTank);
+	fRepair = _Key("Repair" B_UTF8_ELLIPSIS, kRepair);
+	fFullRepair = _Key("Full repair", kFullRepair);
+	fShowShips = _Key("Buy new ship", kShowShips, 0, kKeyBlue);
+	fBuyPod = _Key("Buy escape pod", kEscapePod, 0, kKeyGreen);
+	Key* keys[] = { fBuyFuel, fFillTank, fRepair, fFullRepair, fShowShips, fBuyPod };
+	for (Key* key : keys)
+		key->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 
-	BLayoutBuilder::Group<>(page, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.AddGroup(B_HORIZONTAL)
-			.AddGlue()
-			.Add(fOwnShip)
+	InsetView* cash = new InsetView("cash inset");
+	BLayoutBuilder::Group<>(cash, B_VERTICAL, 0)
+		.SetInsets(Px(10))
+		.Add(CashReadout(fCash[kPageService], true));
+
+	fFuelInset = new InsetView("fuel inset", "Fuel");
+	BLayoutBuilder::Group<>(fFuelInset, B_VERTICAL, Px(4))
+		.SetInsets(Px(14), fFuelInset->TitleHeight(), Px(14), Px(12))
+		.AddGroup(B_HORIZONTAL, 0)
+			.Add(fFuelBar)
 			.AddGlue()
 		.End()
-		.AddGrid(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
-			.Add(Heading("Fuel"), 0, 0)
-			.Add(fFuel, 0, 1)
-			.Add(fFuelCost, 0, 2)
-			.Add(fBuyFuel, 1, 1)
-			.Add(fFillTank, 2, 1)
-			.Add(Heading("Hull"), 0, 3)
-			.Add(fHull, 0, 4)
-			.Add(fRepairCost, 0, 5)
-			.Add(fRepair, 1, 4)
-			.Add(fFullRepair, 2, 4)
-			.Add(Heading("Ships"), 0, 6)
-			.Add(fNewShips, 0, 7)
-			.Add(fShowShips, 1, 7, 2)
-			.Add(Heading("Escape pod"), 0, 8)
-			.Add(fPod, 0, 9)
-			.Add(fBuyPod, 1, 9, 2)
+		.AddStrut(Px(2))
+		.Add(fFuel)
+		.Add(fFuelCost)
+		.AddGlue()
+		.AddGroup(B_HORIZONTAL, Px(8))
+			.Add(fBuyFuel)
+			.Add(fFillTank)
+		.End();
+
+	fHullInset = new HullInset();
+	BLayoutBuilder::Group<>(fHullInset, B_VERTICAL, Px(4))
+		.SetInsets(Px(14), fHullInset->TitleHeight() + Px(12), Px(14), Px(12))
+		.Add(fHull)
+		.Add(fRepairCost)
+		.AddGlue()
+		.AddGroup(B_HORIZONTAL, Px(8))
+			.Add(fRepair)
+			.Add(fFullRepair)
+		.End();
+
+	fShipsInset = new InsetView("ships inset", "Ships");
+	BLayoutBuilder::Group<>(fShipsInset, B_VERTICAL, Px(4))
+		.SetInsets(Px(14), fShipsInset->TitleHeight(), Px(14), Px(12))
+		.Add(fNewShips)
+		.AddGlue()
+		.Add(fShowShips);
+
+	fPodInset = new InsetView("pod inset", "Escape pod");
+	BLayoutBuilder::Group<>(fPodInset, B_VERTICAL, Px(4))
+		.SetInsets(Px(14), fPodInset->TitleHeight(), Px(14), Px(12))
+		.Add(fPod)
+		.AddGlue()
+		.Add(fBuyPod);
+
+	BLayoutBuilder::Group<>(page, B_VERTICAL, Px(12))
+		.AddGroup(B_HORIZONTAL, Px(12), 0)
+			.Add(fOwnShip, 2)
+			.Add(cash, 1)
 		.End()
-		.AddGlue();
+		.AddGrid(Px(12), Px(12), 1)
+			.Add(fFuelInset, 0, 0)
+			.Add(fHullInset, 1, 0)
+			.Add(fShipsInset, 0, 1)
+			.Add(fPodInset, 1, 1)
+			.SetColumnWeight(0, 1)
+			.SetColumnWeight(1, 1)
+		.End();
 	return page;
 }
 
@@ -305,9 +450,10 @@ ShipyardPanel::_ServicePage()
 BView*
 ShipyardPanel::_ShipsPage()
 {
-	BView* page = new BView("Ships", 0);
-	fInfoShip = new ShipPicture(kShipNeutral, this);
-	fInfoBox = new BBox("info");
+	BView* page = _Page("Ships");
+	fInfoShip = new ShipHologram(kShipNeutral, this);
+	fInfoShip->SetExplicitMinSize(BSize(Px(180), Px(100)));
+	fInfoBox = new InsetView("info", "Ship");
 	fInfoSize = Cell();
 	fInfoBays = Cell();
 	fInfoRange = Cell();
@@ -317,56 +463,52 @@ ShipyardPanel::_ShipsPage()
 	fInfoGadgets = Cell();
 	fInfoCrew = Cell();
 
-	BView* info = new BView("info", 0);
-	BLayoutBuilder::Group<>(info, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_DEFAULT_SPACING)
+	BLayoutBuilder::Group<>(fInfoBox, B_VERTICAL, Px(8))
+		.SetInsets(Px(12), fInfoBox->TitleHeight(), Px(12), Px(12))
 		.Add(fInfoShip)
-		.AddGrid(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
-			.Add(Cell("Size:", false), 0, 0)
+		.AddGrid(Px(8), Px(2))
+			.Add(Cell("Size:", false, kStyleSoft), 0, 0)
 			.Add(fInfoSize, 1, 0)
-			.Add(Cell("Cargo bays:", false), 0, 1)
+			.Add(Cell("Cargo bays:", false, kStyleSoft), 0, 1)
 			.Add(fInfoBays, 1, 1)
-			.Add(Cell("Range:", false), 0, 2)
+			.Add(Cell("Range:", false, kStyleSoft), 0, 2)
 			.Add(fInfoRange, 1, 2)
-			.Add(Cell("Hull strength:", false), 0, 3)
+			.Add(Cell("Hull strength:", false, kStyleSoft), 0, 3)
 			.Add(fInfoHull, 1, 3)
-			.Add(Cell("Weapon slots:", false), 0, 4)
+			.Add(Cell("Weapon slots:", false, kStyleSoft), 0, 4)
 			.Add(fInfoWeapons, 1, 4)
-			.Add(Cell("Shield slots:", false), 0, 5)
+			.Add(Cell("Shield slots:", false, kStyleSoft), 0, 5)
 			.Add(fInfoShields, 1, 5)
-			.Add(Cell("Gadget slots:", false), 0, 6)
+			.Add(Cell("Gadget slots:", false, kStyleSoft), 0, 6)
 			.Add(fInfoGadgets, 1, 6)
-			.Add(Cell("Crew quarters:", false), 0, 7)
+			.Add(Cell("Crew quarters:", false, kStyleSoft), 0, 7)
 			.Add(fInfoCrew, 1, 7)
 		.End()
-		.AddGlue();
-	fInfoBox->AddChild(info);
+		.AddGlue()
+		.Add(CashReadout(fCash[kPageShips], false));
 
+	GlassView* table = new GlassView("ships");
 	BGridLayout* grid;
-	BLayoutBuilder::Group<>(page, B_HORIZONTAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.AddGroup(B_VERTICAL)
-			.AddGrid(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
-				.GetLayout(&grid)
-				.Add(Heading("Ship"), 0, 0)
-				.Add(Heading("Price", true), 1, 0)
-			.End()
-			.AddGlue()
-		.End()
-		.AddGroup(B_VERTICAL)
-			.Add(fInfoBox)
-			.AddGlue()
-		.End();
-
+	BLayoutBuilder::Grid<>(table, Px(6), Px(4))
+		.GetLayout(&grid)
+		.SetInsets(Px(10), Px(10), Px(10), Px(10))
+		.Add(Heading("Ship"), 0, 0)
+		.Add(Heading("Price", true), 1, 0);
 	for (int i = 0; i < MAXSHIPTYPE; i++) {
-		fShipName[i] = Cell(Shiptype[i].Name, false);
-		fShipPrice[i] = Cell();
-		fBuyShip[i] = _Button("Buy", kBuyShip, i);
+		fShipName[i] = FixedCell("Grasshopper", false, kStyleText);
+		fShipName[i]->SetText(Shiptype[i].Name);
+		fShipPrice[i] = FixedCell("-888888 cr.");
+		fBuyShip[i] = _Key("Buy", kBuyShip, i, kKeyGreen);
 		grid->AddView(fShipName[i], 0, i + 1);
 		grid->AddView(fShipPrice[i], 1, i + 1);
-		grid->AddView(_Button("Info", kShipInfo, i), 2, i + 1);
+		grid->AddView(_Key("Info", kShipInfo, i, kKeyBlue), 2, i + 1);
 		grid->AddView(fBuyShip[i], 3, i + 1);
 	}
+	grid->AddItem(BSpaceLayoutItem::CreateGlue(), 0, MAXSHIPTYPE + 1, 4, 1);
+
+	BLayoutBuilder::Group<>(page, B_HORIZONTAL, Px(12))
+		.Add(table, 3)
+		.Add(fInfoBox, 2);
 	return page;
 }
 
@@ -374,30 +516,47 @@ ShipyardPanel::_ShipsPage()
 BView*
 ShipyardPanel::_BuyEquipmentPage()
 {
-	BView* page = new BView("Buy equipment", 0);
-	BGridLayout* grid;
-	BLayoutBuilder::Group<>(page, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.AddGrid(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
-			.GetLayout(&grid)
-		.End()
-		.AddGlue();
+	BView* page = _Page("Buy equipment");
+	// Weapons and shields on one glass, gadgets on another
+	GlassView* tables[2] = { new GlassView("weapons"), new GlassView("gadgets") };
+	BGridLayout* grids[2];
+	for (int t = 0; t < 2; t++) {
+		BLayoutBuilder::Grid<>(tables[t], Px(6), Px(4))
+			.GetLayout(&grids[t])
+			.SetInsets(Px(10), Px(10), Px(10), Px(10));
+	}
 
 	const char* sections[] = { "Weapons", "Shields", "Gadgets" };
-	int row = 0;
+	int rows[2] = { 0, 0 };
 	for (int i = 0; i < kEquipmentTypes; i++) {
 		int section = i < MAXWEAPONTYPE ? 0 : (i < MAXWEAPONTYPE + MAXSHIELDTYPE ? 1 : 2);
+		int t = section == 2 ? 1 : 0;
+		BGridLayout* grid = grids[t];
+		int& row = rows[t];
 		if (i == 0 || i == MAXWEAPONTYPE || i == MAXWEAPONTYPE + MAXSHIELDTYPE) {
-			fSlots[section] = Cell();
-			grid->AddView(Heading(sections[section]), 0, row);
+			if (row > 0)
+				grid->AddItem(BSpaceLayoutItem::CreateVerticalStrut(Px(6)), 0, row++);
+			fSlots[section] = Cell("", true, kStyleSoft);
+			grid->AddView(Section(sections[section]), 0, row);
 			grid->AddView(fSlots[section], 1, row++, 2);
 		}
-		fEquipmentPrice[i] = Cell();
-		fBuyEquipment[i] = _Button("Buy", kBuyEquipment, i);
-		grid->AddView(Cell(EquipmentName(i), false), 0, row);
+		fEquipmentPrice[i] = FixedCell("88888 cr.", true, kStyleAmber);
+		fBuyEquipment[i] = _Key("Buy", kBuyEquipment, i, kKeyGreen);
+		grid->AddView(Cell(EquipmentName(i), false, kStyleText, true), 0, row);
 		grid->AddView(fEquipmentPrice[i], 1, row);
 		grid->AddView(fBuyEquipment[i], 2, row++);
 	}
+	for (int t = 0; t < 2; t++) {
+		grids[t]->AddItem(BSpaceLayoutItem::CreateGlue(), 0, rows[t], 3, 1);
+		grids[t]->SetColumnWeight(0, 1);
+	}
+
+	BLayoutBuilder::Group<>(page, B_VERTICAL, Px(10))
+		.AddGroup(B_HORIZONTAL, Px(12), 1)
+			.Add(tables[0])
+			.Add(tables[1])
+		.End()
+		.Add(CashReadout(fCash[kPageBuyEquipment], false));
 	return page;
 }
 
@@ -405,32 +564,48 @@ ShipyardPanel::_BuyEquipmentPage()
 BView*
 ShipyardPanel::_SellEquipmentPage()
 {
-	BView* page = new BView("Sell equipment", 0);
-	BGridLayout* grid;
-	BLayoutBuilder::Group<>(page, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.AddGrid(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
-			.GetLayout(&grid)
-		.End()
-		.AddGlue();
+	BView* page = _Page("Sell equipment");
+	GlassView* tables[2] = { new GlassView("weapons"), new GlassView("gadgets") };
+	BGridLayout* grids[2];
+	for (int t = 0; t < 2; t++) {
+		BLayoutBuilder::Grid<>(tables[t], Px(6), Px(4))
+			.GetLayout(&grids[t])
+			.SetInsets(Px(10), Px(10), Px(10), Px(10));
+	}
 
 	const char* sections[] = { "Weapons", "Shields", "Gadgets" };
 	const char* none[] = { "No weapons", "No shields", "No gadgets" };
-	int row = 0;
+	int rows[2] = { 0, 0 };
 	for (int i = 0; i < kEquipmentSlots; i++) {
 		int section = i < MAXWEAPON ? 0 : (i < MAXWEAPON + MAXSHIELD ? 1 : 2);
+		int t = section == 2 ? 1 : 0;
+		BGridLayout* grid = grids[t];
+		int& row = rows[t];
 		if (i == 0 || i == MAXWEAPON || i == MAXWEAPON + MAXSHIELD) {
-			fNone[section] = Cell(none[section], false);
-			grid->AddView(Heading(sections[section]), 0, row++);
-			grid->AddView(fNone[section], 0, row++);
+			if (row > 0)
+				grid->AddItem(BSpaceLayoutItem::CreateVerticalStrut(Px(6)), 0, row++);
+			fNone[section] = Cell(none[section], false, kStyleDim);
+			grid->AddView(Section(sections[section]), 0, row++, 3);
+			grid->AddView(fNone[section], 0, row++, 3);
 		}
-		fSlotName[i] = Cell("", false);
-		fSlotPrice[i] = Cell();
-		fSell[i] = _Button("Sell", kSellEquipment, i);
+		fSlotName[i] = FixedCell("Reflective shield", false, kStyleText);
+		fSlotPrice[i] = FixedCell("88888 cr.", true, kStyleCyan);
+		fSell[i] = _Key("Sell", kSellEquipment, i, kKeyAmber);
 		grid->AddView(fSlotName[i], 0, row);
 		grid->AddView(fSlotPrice[i], 1, row);
 		grid->AddView(fSell[i], 2, row++);
 	}
+	for (int t = 0; t < 2; t++) {
+		grids[t]->AddItem(BSpaceLayoutItem::CreateGlue(), 0, rows[t], 3, 1);
+		grids[t]->SetColumnWeight(0, 1);
+	}
+
+	BLayoutBuilder::Group<>(page, B_VERTICAL, Px(10))
+		.AddGroup(B_HORIZONTAL, Px(12), 1)
+			.Add(tables[0])
+			.Add(tables[1])
+		.End()
+		.Add(CashReadout(fCash[kPageSellEquipment], false));
 	return page;
 }
 
@@ -438,6 +613,7 @@ ShipyardPanel::_SellEquipmentPage()
 void
 ShipyardPanel::AttachedToWindow()
 {
+	Panel::AttachedToWindow();
 	for (int32 i = 0; i < fButtons.CountItems(); i++)
 		static_cast<BButton*>(fButtons.ItemAt(i))->SetTarget(this);
 	UpdateFromGame();
@@ -740,7 +916,8 @@ ShipyardPanel::UpdateFromGame()
 	_UpdateService();
 	_UpdateShips();
 	_UpdateEquipment();
-	fCash->SetText(("Cash: " + CreditText(Credits)).c_str());
+	for (int i = 0; i < kPageCount; i++)
+		fCash[i]->SetValue(Credits);
 }
 
 
@@ -750,30 +927,38 @@ ShipyardPanel::_UpdateService()
 {
 	fOwnShip->SetType(Ship.Type);
 
-	bool fuelNeeded = GetFuel() < GetFuelTanks();
+	int tanks = GetFuelTanks();
+	bool fuelNeeded = GetFuel() < tanks;
+	fFuelBar->SetLevel(tanks, std::min((int)GetFuel(), tanks));
 	fFuel->SetText(("You have fuel to fly " + Multiples(GetFuel(), "parsec") + ".").c_str());
 	fFuelCost->SetText(fuelNeeded
-		? ("A full tank costs " + CreditText((GetFuelTanks() - GetFuel())
+		? ("A full tank costs " + CreditText((tanks - GetFuel())
 			* Shiptype[Ship.Type].CostOfFuel)).c_str()
 		: "Your tank cannot hold more fuel.");
+	fFuelCost->SetStyle(fuelNeeded ? kStyleAmber : kStyleSoft);
 	fBuyFuel->SetEnabled(fuelNeeded);
 	fFillTank->SetEnabled(fuelNeeded);
+	fFuelInset->SetLamp(true, fuelNeeded ? kAmber : kGreen);
 
 	long hullStrength = GetHullStrength();
 	bool repairsNeeded = Ship.Hull < hullStrength;
-	fHull->SetText(("Your hull strength is at " + std::to_string(Ship.Hull * 100 / hullStrength)
-		+ "%.").c_str());
+	int percent = Ship.Hull * 100 / hullStrength;
+	fHull->SetText(("Your hull strength is at " + std::to_string(percent) + "%.").c_str());
 	fRepairCost->SetText(repairsNeeded
 		? ("Full repair will cost " + CreditText((hullStrength - Ship.Hull)
 			* Shiptype[Ship.Type].RepairCosts)).c_str()
 		: "No repairs are needed.");
+	fRepairCost->SetStyle(repairsNeeded ? kStyleAmber : kStyleSoft);
 	fRepair->SetEnabled(repairsNeeded);
 	fFullRepair->SetEnabled(repairsNeeded);
+	fHullInset->SetLamp(true, repairsNeeded ? kAmber : kGreen);
+	fHullInset->SetValue(percent / 100.0f, (std::to_string(percent) + "%").c_str());
 
 	bool shipsForSale = CURSYSTEM.TechLevel >= Shiptype[0].MinTechLevel;
 	fNewShips->SetText(shipsForSale ? "There are new ships for sale."
 		: "No new ships are for sale.");
 	fShowShips->SetLabel(shipsForSale ? "Buy new ship" : "Ship information");
+	fShipsInset->SetLamp(shipsForSale, kCyan);
 
 	if (EscapePod)
 		fPod->SetText("You have an escape pod installed.");
@@ -783,7 +968,9 @@ ShipyardPanel::_UpdateService()
 		fPod->SetText("You need 2000 cr. for an escape pod.");
 	else
 		fPod->SetText("You can buy an escape pod for 2000 cr.");
-	fBuyPod->SetEnabled(!EscapePod && ToSpend() >= 2000 && shipsForSale);
+	bool canBuyPod = !EscapePod && ToSpend() >= 2000 && shipsForSale;
+	fBuyPod->SetEnabled(canBuyPod);
+	fPodInset->SetLamp(EscapePod || canBuyPod, EscapePod ? kGreen : kAmber);
 }
 
 
@@ -793,23 +980,28 @@ ShipyardPanel::_UpdateShips()
 {
 	for (int i = 0; i < MAXSHIPTYPE; i++) {
 		long price = ShipPriceFor(i);
-		if (price == 0)
+		if (price == 0) {
 			fShipPrice[i]->SetText("not sold");
-		else if (Ship.Type == i)
+			fShipPrice[i]->SetStyle(kStyleDim);
+		} else if (Ship.Type == i) {
 			fShipPrice[i]->SetText("got one");
-		else
+			fShipPrice[i]->SetStyle(kStyleGreen);
+		} else {
 			fShipPrice[i]->SetText(CreditText(price).c_str());
+			fShipPrice[i]->SetStyle(kStyleAmber);
+		}
 		fBuyShip[i]->SetEnabled(price != 0 && Ship.Type != i);
-		BFont font(i == SelectedShipType ? be_bold_font : be_plain_font);
-		fShipName[i]->SetFont(&font);
-		fShipName[i]->Invalidate();
+		bool selected = i == SelectedShipType;
+		fShipName[i]->SetStyle(selected ? kStyleAmber : kStyleText);
+		fShipName[i]->SetBold(selected);
 	}
 
 	int type = SelectedShipType;
 	if (type < 0 || type >= MAXSHIPTYPE)
 		type = 0;
 	const SHIPTYPE& ship = Shiptype[type];
-	fInfoBox->SetLabel(ship.Name);
+	fInfoBox->SetTitle(ship.Name);
+	fInfoBox->SetLamp(true, kCyan);
 	fInfoShip->SetType(type);
 	fInfoSize->SetText(SystemSize[ship.Size]);
 	fInfoBays->SetText(std::to_string(ship.CargoBays).c_str());
@@ -849,6 +1041,7 @@ ShipyardPanel::_UpdateEquipment()
 	for (int i = 0; i < kEquipmentTypes; i++) {
 		long price = EquipmentPrice(i);
 		fEquipmentPrice[i]->SetText(price > 0 ? CreditText(price).c_str() : "not sold");
+		fEquipmentPrice[i]->SetStyle(price > 0 ? kStyleAmber : kStyleDim);
 		fBuyEquipment[i]->SetEnabled(price > 0);
 	}
 
