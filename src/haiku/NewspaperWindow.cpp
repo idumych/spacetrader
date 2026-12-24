@@ -1,18 +1,21 @@
 // The newspaper: the original's NewspaperForm, as a window over the main
-// window with the masthead and the headlines
-#include <Button.h>
+// window: a news display on the console, the masthead glowing over the
+// headlines
 #include <LayoutBuilder.h>
-#include <SeparatorView.h>
-#include <StringView.h>
-#include <TextView.h>
 #include <Window.h>
 
+#include <math.h>
+
+#include <algorithm>
 #include <string>
 #include <vector>
 
 #include "Hooks.h"
 #include "Screens.h"
+#include "Skin.h"
 #include "Game.h"
+
+using namespace Skin;
 
 namespace {
 
@@ -214,6 +217,37 @@ WriteNewspaper()
 }
 
 
+// A glowing amber rule, the width of the screen
+class LampRule : public BView {
+public:
+	LampRule()
+		:
+		BView("rule", B_WILL_DRAW | B_FULL_UPDATE_ON_RESIZE)
+	{
+		SetViewColor(B_TRANSPARENT_COLOR);
+		SetExplicitMinSize(BSize(Px(40), ceilf(Px(6))));
+		SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, ceilf(Px(6))));
+	}
+
+	virtual void Draw(BRect updateRect)
+	{
+		DrawBackground(this, updateRect);
+		BRect bounds = Bounds();
+		float y = roundf(bounds.top + bounds.Height() / 2);
+		PushState();
+		SetDrawingMode(B_OP_ALPHA);
+		SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+		for (int pass = 3; pass >= 1; pass--) {
+			SetHighColor(WithAlpha(kAmber, 0.12f));
+			FillRect(BRect(bounds.left, y - pass, bounds.right, y + pass));
+		}
+		SetHighColor(kAmber);
+		StrokeLine(BPoint(bounds.left, y), BPoint(bounds.right, y));
+		PopState();
+	}
+};
+
+
 class NewspaperWindow : public BWindow, public OverWindow {
 public:
 						NewspaperWindow(BWindow* parent, const Newspaper& paper);
@@ -232,42 +266,50 @@ NewspaperWindow::NewspaperWindow(BWindow* parent, const Newspaper& paper)
 		B_NORMAL_WINDOW_FEEL, B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE | B_NOT_RESIZABLE
 			| B_AUTO_UPDATE_SIZE_LIMITS | B_CLOSE_ON_ESCAPE)
 {
-	BStringView* masthead = new BStringView("masthead", paper.masthead.c_str());
+	Label* masthead = new Label("masthead", paper.masthead.c_str(), kStyleAmber, true);
 	BFont big(be_bold_font);
-	big.SetSize(be_bold_font->Size() * 1.8f);
+	big.SetSize(be_plain_font->Size() * 22 / 12);
 	masthead->SetFont(&big);
 	masthead->SetAlignment(B_ALIGN_CENTER);
-	masthead->SetExplicitAlignment(BAlignment(B_ALIGN_CENTER, B_ALIGN_VERTICAL_CENTER));
+	masthead->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	Label* heading = new Label("heading", "Headlines", kStyleHeading, true);
 
-	BButton* done = new BButton("Done", new BMessage(kMsgDone));
-	BLayoutBuilder::Group<> builder(this, B_VERTICAL, B_USE_DEFAULT_SPACING);
-	builder
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.Add(masthead)
-		.Add(new BSeparatorView(B_HORIZONTAL));
-
-	float width = be_plain_font->StringWidth("m") * 36;
+	float width = std::max(be_plain_font->StringWidth("m") * 36, big.StringWidth(
+		paper.masthead.c_str()) + Px(20));
+	TextBlock* headlines = new TextBlock("headlines", width, kStyleWhite, true, kCyan);
 	BFont bold(be_bold_font);
-	for (const std::string& line : paper.headlines) {
-		BTextView* headline = new BTextView("headline");
-		headline->SetText(line.c_str());
-		headline->SetFontAndColor(0, line.size(), &bold);
-		headline->MakeEditable(false);
-		headline->MakeSelectable(false);
-		headline->SetWordWrap(true);
-		headline->SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
-		headline->SetLowUIColor(B_PANEL_BACKGROUND_COLOR);
-		headline->SetHighUIColor(B_PANEL_TEXT_COLOR);
-		headline->SetExplicitMinSize(BSize(width, B_SIZE_UNSET));
-		builder.Add(headline);
-	}
+	headlines->SetFont(&bold);
+	headlines->SetParagraphs(paper.headlines);
 
-	builder
-		.AddGlue()
+	// A rule under the masthead
+	BView* rule = new LampRule();
+
+	GlassView* screen = new GlassView("screen");
+	BLayoutBuilder::Group<>(screen, B_VERTICAL, Px(8))
+		.SetInsets(Px(20), Px(16), Px(20), Px(20))
+		.Add(masthead)
+		.Add(rule)
+		.Add(heading)
+		.Add(headlines)
+		.AddGlue();
+
+	Key* done = new Key("Done", new BMessage(kMsgDone), kKeyGreen);
+	done->SetExplicitMinSize(BSize(std::max(ceilf(Px(96)), done->PreferredSize().width),
+		ceilf(Px(28))));
+	ModuleView* module = new ModuleView("module");
+	BLayoutBuilder::Group<>(module, B_VERTICAL, Px(12))
+		.SetInsets(Px(18), Px(18), Px(18), Px(16))
+		.Add(screen)
 		.AddGroup(B_HORIZONTAL)
 			.AddGlue()
 			.Add(done)
 		.End();
+	ConsoleView* console = new ConsoleView("console");
+	BLayoutBuilder::Group<>(console, B_VERTICAL, 0)
+		.SetInsets(Px(10))
+		.Add(module);
+	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
+		.Add(console);
 	SetDefaultButton(done);
 
 	ResizeToPreferred();
