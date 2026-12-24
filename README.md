@@ -93,18 +93,15 @@ Taken on Renku OS x86_64 in a VM.
 |---|---|
 | Game core (`src/core/`) | `make test`: a bot plays 400 random games of up to 1000 steps under the address and undefined-behaviour sanitizers, with save and load, on the host |
 | Main window: chart, warp, Market, System | Works on Renku x86_64: tested by hand |
-| Shipyard | Works on Renku: repairs, fuel, ships list, buying and selling equipment tested; buying a ship not yet tried by hand |
+| Shipyard | Works on Renku: repairs, fuel, ships list, buying a ship, buying and selling equipment |
 | Bank | Works on Renku: loans, paying back, insurance tested |
 | Commander | Works on Renku: status, ship, quests, special cargo tested |
 | Encounters | Works on Renku: police (with lights), traders, pirates, fights, bounty, scooping, explosions tested |
 | Plunder, jettison, special events, newspaper, settings, new commander | Work on Renku: tested by hand |
-| High scores, retiring, game-over screens, hiring and firing crew, snapshots | Built; not yet all tried by hand |
+| High scores, retiring, game-over screens, hiring and firing crew, snapshots | Works on Renku |
 | `.hpkg` package | Not yet |
 | `.deb` packages for VitruvianOS | Not yet |
 | AppImage for Linux | Not yet |
-
-**Known limits:** the screenshots above predate a planned reskin of the whole
-interface and will be retaken after it.
 
 **Where it differs from the original:** the docked screens are tabs beside the chart
 instead of separate screens; encounters have animated fights; labels are in sentence
