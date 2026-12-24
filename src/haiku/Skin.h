@@ -11,6 +11,7 @@
 #define SKIN_H
 
 #include <Button.h>
+#include <CheckBox.h>
 #include <StringView.h>
 #include <View.h>
 
@@ -401,6 +402,49 @@ private:
 			rgb_color	fColor;
 			float		fRadius;
 			bool		fOn;
+};
+
+
+// A check box as a lit toggle: a lamp, lit green while on, and its label
+class Toggle : public BCheckBox {
+public:
+						Toggle(const char* name, const char* label, BMessage* message);
+
+	virtual	void		Draw(BRect updateRect);
+	virtual	BSize		MinSize();
+	virtual	BSize		MaxSize();
+	virtual	BSize		PreferredSize();
+
+private:
+			// Where the lamp's centre and the label are
+			void		_Geometry(BPoint* lamp, float* radius, BPoint* label);
+};
+
+
+// Word-wrapped paragraphs in a style, `width` wide and as tall as they
+// need; optionally each with a lamp before it. A '\n' in a paragraph
+// breaks the line.
+class TextBlock : public BView {
+public:
+						TextBlock(const char* name, float width, Style style = kStyleText,
+							bool lamps = false, rgb_color lampColor = kAmber);
+
+	virtual	void		Draw(BRect updateRect);
+	virtual	BSize		MinSize();
+	virtual	BSize		MaxSize();
+	virtual	BSize		PreferredSize();
+			void		SetParagraphs(const std::vector<std::string>& paragraphs);
+			void		SetText(const char* text);
+
+private:
+			// Lays the lines out, drawing them if `draw`; returns the height
+			float		_Layout(bool draw);
+
+			std::vector<std::string>	fParagraphs;
+			float		fWidth;
+			Style		fStyle;
+			bool		fLamps;
+			rgb_color	fLampColor;
 };
 
 }	// namespace Skin

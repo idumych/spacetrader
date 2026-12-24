@@ -8,6 +8,7 @@
 #include <Shape.h>
 #include <GroupLayout.h>
 #include <LayoutBuilder.h>
+#include <LayoutUtils.h>
 #include <String.h>
 #include <Window.h>
 
@@ -2055,6 +2056,215 @@ LampView::Draw(BRect updateRect)
 	BRect bounds = Bounds();
 	DrawLamp(this, BPoint(bounds.left + bounds.Width() / 2, bounds.top + bounds.Height() / 2),
 		Px(fRadius), fColor, fOn);
+}
+
+
+// #pragma mark - Toggle
+
+
+Toggle::Toggle(const char* name, const char* label, BMessage* message)
+	:
+	BCheckBox(name, label, message)
+{
+	SetViewColor(B_TRANSPARENT_COLOR);
+	SetFlags(Flags() | B_FULL_UPDATE_ON_RESIZE);
+}
+
+
+void
+Toggle::_Geometry(BPoint* lamp, float* radius, BPoint* label)
+{
+	BRect bounds = Bounds();
+	font_height fh;
+	GetFontHeight(&fh);
+	float textHeight = ceilf(fh.ascent + fh.descent);
+	float y = bounds.top + roundf((bounds.Height() + 1 - textHeight) / 2 + fh.ascent);
+	float r = roundf(textHeight * 0.32f);
+	*radius = r;
+	*lamp = BPoint(bounds.left + r + Px(4), roundf(y - fh.ascent / 2 + 1));
+	*label = BPoint(lamp->x + r + Px(10), y);
+}
+
+
+BSize
+Toggle::MinSize()
+{
+	font_height fh;
+	GetFontHeight(&fh);
+	float textHeight = ceilf(fh.ascent + fh.descent);
+	float r = roundf(textHeight * 0.32f);
+	float width = 2 * r + Px(14) + (Label() != NULL ? StringWidth(Label()) : 0) + Px(4);
+	return BLayoutUtils::ComposeSize(ExplicitMinSize(),
+		BSize(ceilf(width), ceilf(textHeight + Px(10))));
+}
+
+
+BSize
+Toggle::MaxSize()
+{
+	return BLayoutUtils::ComposeSize(ExplicitMaxSize(),
+		BSize(B_SIZE_UNLIMITED, MinSize().height));
+}
+
+
+BSize
+Toggle::PreferredSize()
+{
+	return BLayoutUtils::ComposeSize(ExplicitPreferredSize(), MinSize());
+}
+
+
+void
+Toggle::Draw(BRect updateRect)
+{
+	DrawBackground(this, updateRect);
+	font_height fh;
+	GetFontHeight(&fh);
+	BPoint center;
+	float r;
+	BPoint where;
+	_Geometry(&center, &r, &where);
+	float y = where.y;
+	bool on = Value() == B_CONTROL_ON;
+	bool enabled = IsEnabled();
+
+	PushState();
+	AlphaMode(this);
+	// A bezel round the lamp
+	SetHighColor(0, 0, 0, 150);
+	FillEllipse(center, r + Px(2.5f), r + Px(2.5f));
+	SetHighColor(255, 255, 255, 28);
+	StrokeEllipse(center, r + Px(2.5f), r + Px(2.5f));
+	DrawLamp(this, center, r, kGreen, on && enabled);
+
+	float x = where.x;
+	if (Label() != NULL)
+		DrawStyledString(this, Label(), BPoint(x, y), enabled ? kStyleText : kStyleDim);
+
+	if (IsFocus() && Window() != NULL && Window()->IsActive()) {
+		rgb_color focus = ui_color(B_KEYBOARD_NAVIGATION_COLOR);
+		float width = Label() != NULL ? StringWidth(Label()) : 0;
+		SetHighColor(Faded(focus, 90));
+		SetPenSize(std::max(Px(3), 2.f));
+		StrokeLine(BPoint(x, y + fh.descent), BPoint(x + width, y + fh.descent));
+		SetPenSize(1);
+		SetHighColor(focus);
+		StrokeLine(BPoint(x, y + fh.descent), BPoint(x + width, y + fh.descent));
+	}
+	PopState();
+}
+
+
+// #pragma mark - TextBlock
+
+
+TextBlock::TextBlock(const char* name, float width, Style style, bool lamps,
+		rgb_color lampColor)
+	:
+	BView(name, B_WILL_DRAW | B_FULL_UPDATE_ON_RESIZE),
+	fWidth(ceilf(width)),
+	fStyle(style),
+	fLamps(lamps),
+	fLampColor(lampColor)
+{
+	SetViewColor(B_TRANSPARENT_COLOR);
+}
+
+
+void
+TextBlock::SetParagraphs(const std::vector<std::string>& paragraphs)
+{
+	fParagraphs = paragraphs;
+	InvalidateLayout();
+	Invalidate();
+}
+
+
+void
+TextBlock::SetText(const char* text)
+{
+	SetParagraphs(std::vector<std::string>(1, text != NULL ? text : ""));
+}
+
+
+float
+TextBlock::_Layout(bool draw)
+{
+	BFont font;
+	GetFont(&font);
+	font_height fh;
+	font.GetHeight(&fh);
+	float lineHeight = ceilf(fh.ascent + fh.descent + fh.leading + Px(3));
+	float indent = fLamps ? Px(18) : 0;
+	float width = (draw ? Bounds().Width() : fWidth) - indent;
+	float y = ceilf(fh.ascent);
+	bool first = true;
+	for (const std::string& paragraph : fParagraphs) {
+		if (!first)
+			y += fLamps ? Px(8) : roundf(lineHeight / 2);
+		first = false;
+		if (draw && fLamps)
+			DrawLamp(this, BPoint(Px(5), y - fh.ascent / 2 + 1), Px(4), fLampColor, true);
+		std::string line;
+		size_t start = 0;
+		while (start <= paragraph.size()) {
+			size_t end = paragraph.find_first_of(" \n", start);
+			if (end == std::string::npos)
+				end = paragraph.size();
+			std::string word = paragraph.substr(start, end - start);
+			std::string candidate = line.empty() ? word : line + " " + word;
+			if (!line.empty() && font.StringWidth(candidate.c_str()) > width) {
+				if (draw)
+					DrawStyledString(this, line.c_str(), BPoint(indent, y), fStyle);
+				y += lineHeight;
+				line = word;
+			} else
+				line = candidate;
+			if (end < paragraph.size() && paragraph[end] == '\n') {
+				if (draw)
+					DrawStyledString(this, line.c_str(), BPoint(indent, y), fStyle);
+				y += lineHeight;
+				line.clear();
+			}
+			start = end + 1;
+		}
+		if (draw)
+			DrawStyledString(this, line.c_str(), BPoint(indent, y), fStyle);
+		y += lineHeight;
+	}
+	return ceilf(y - lineHeight + fh.descent + Px(4));
+}
+
+
+void
+TextBlock::Draw(BRect updateRect)
+{
+	DrawBackground(this, updateRect);
+	PushState();
+	AlphaMode(this);
+	_Layout(true);
+	PopState();
+}
+
+
+BSize
+TextBlock::MinSize()
+{
+	return BLayoutUtils::ComposeSize(ExplicitMinSize(), BSize(fWidth, _Layout(false)));
+}
+
+
+BSize
+TextBlock::MaxSize()
+{
+	return BLayoutUtils::ComposeSize(ExplicitMaxSize(), BSize(B_SIZE_UNLIMITED, _Layout(false)));
+}
+
+
+BSize
+TextBlock::PreferredSize()
+{
+	return BLayoutUtils::ComposeSize(ExplicitPreferredSize(), MinSize());
 }
 
 }	// namespace Skin
