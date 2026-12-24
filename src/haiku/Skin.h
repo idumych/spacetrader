@@ -108,6 +108,8 @@ public:
 	virtual	void		Draw(BRect updateRect);
 	virtual	void		FrameResized(float width, float height);
 	virtual	void		DrawSurface(BView* view, BRect updateRect) = 0;
+			// Redraws the surface and everything on it
+			void		InvalidateSurface();
 };
 
 // Paints whatever surface `view` sits on, under updateRect, so the view
@@ -223,20 +225,19 @@ public:
 	virtual	void		Draw(BRect updateRect);
 	virtual	void		MessageReceived(BMessage* message);
 
-			// The page goes into `cards`, a layout the caller places
+			// The page goes into Pages(), a view the caller places
 			void		AddTab(const char* label, BView* page);
 			void		Select(int index);
 			int			Selection() const { return fSelection; }
 			BView*		PageAt(int index) const;
 			int			CountTabs() const;
-			// Where the pages go
+			// The pages, one at a time: put this view in your layout
+			BView*		Pages() const { return fPages; }
 			BCardLayout*	Cards() const { return fCards; }
-			// The row of keys
-			BView*		KeyRow() const { return fKeyRow; }
 			// Sent to the window when the selection changes ("tab": int32)
 			void		SetSelectionMessage(uint32 what) { fWhat = what; }
 private:
-			BView*		fKeyRow;
+			BView*		fPages;
 			BCardLayout*	fCards;
 			int			fSelection;
 			bool		fSmall;
@@ -307,6 +308,7 @@ public:
 
 	virtual	void		Draw(BRect updateRect);
 	virtual	BSize		MinSize();
+	virtual	BSize		MaxSize();
 	virtual	BSize		PreferredSize();
 			void		SetText(const char* text);
 private:

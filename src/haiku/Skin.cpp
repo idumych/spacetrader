@@ -800,6 +800,14 @@ InvalidateChildren(BView* view)
 }
 
 
+void
+Surface::InvalidateSurface()
+{
+	Invalidate();
+	InvalidateChildren(this);
+}
+
+
 // What's drawn over a surface depends on its size: redraw it all
 void
 Surface::FrameResized(float width, float height)
@@ -1354,7 +1362,8 @@ SelectorView::SelectorView(const char* name, bool small)
 	fWhat(0)
 {
 	SetViewColor(B_TRANSPARENT_COLOR);
-	fKeyRow = this;
+	fPages = new BView("pages", 0, fCards);
+	fPages->SetViewColor(B_TRANSPARENT_COLOR);
 	BGroupLayout* layout = new BGroupLayout(B_HORIZONTAL, Px(5));
 	SetLayout(layout);
 	layout->SetInsets(Px(5), Px(5), Px(5), Px(6));
@@ -1559,14 +1568,14 @@ LedBarView::PreferredSize()
 BSize
 LedBarView::MinSize()
 {
-	return BSize(ceilf(Px(fWidth * 0.6f + 14)), PreferredSize().height);
+	return PreferredSize();
 }
 
 
 BSize
 LedBarView::MaxSize()
 {
-	return BSize(B_SIZE_UNLIMITED, PreferredSize().height);
+	return PreferredSize();
 }
 
 
@@ -1675,6 +1684,13 @@ PlateView::PreferredSize()
 	font.GetHeight(&fh);
 	float width = std::max(font.StringWidth(fText.c_str()), Px(40));
 	return BSize(ceilf(width + Px(30)), ceilf(fh.ascent + fh.descent + Px(8)));
+}
+
+
+BSize
+PlateView::MaxSize()
+{
+	return BSize(B_SIZE_UNLIMITED, PreferredSize().height);
 }
 
 

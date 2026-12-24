@@ -1,14 +1,14 @@
-// A tab of the main window. Panels read the game's globals when asked to
+// A tab of the main window, an enamel module. Panels read the game's globals when asked to
 // update, and call into the game holding gCoreLock.
 #ifndef PANEL_H
 #define PANEL_H
 
-#include <View.h>
+#include "Skin.h"
 
-class Panel : public BView {
+class Panel : public Skin::ModuleView {
 public:
 						Panel(const char* name)
-							: BView(name, B_WILL_DRAW) {}
+							: Skin::ModuleView(name, true) {}
 
 	// Show the game's current state
 	virtual	void		UpdateFromGame() = 0;
