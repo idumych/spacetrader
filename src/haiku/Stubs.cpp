@@ -30,8 +30,6 @@ private:
 }	// namespace
 
 Panel* CreateSystemPanel() { return new PlaceholderPanel("System", SystemInformationString); }
-Panel* CreateShipyardPanel() { return new PlaceholderPanel("Shipyard", ShipYardString); }
-Panel* CreateBankPanel() { return new PlaceholderPanel("Bank", BankString); }
 Panel* CreateCommanderPanel() { return new PlaceholderPanel("Commander", CommanderStatusString); }
 
 // The new commander: the skills the game rolled, accepted as they are
@@ -49,13 +47,6 @@ ShowSpecialEvent(BWindow* parent)
 {
 	CoreLocker lock(gCoreLock);
 	SpecialEventAction(SpecialEventNoButton);
-}
-
-void
-ShowPlunder(BWindow* parent)
-{
-	CoreLocker lock(gCoreLock);
-	Travel();
 }
 
 void
