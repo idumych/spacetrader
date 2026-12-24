@@ -56,6 +56,18 @@ Substitute(const char* text, const char* s1, const char* s2, const char* s3)
 }
 
 
+static BPath
+SettingsPath(const char* name)
+{
+	BPath path;
+	find_directory(B_USER_SETTINGS_DIRECTORY, &path, true);
+	path.Append("Space Trader");
+	create_directory(path.Path(), 0755);
+	path.Append(name);
+	return path;
+}
+
+
 int
 ui_alert(int alertId, const char* s1, const char* s2, const char* s3)
 {
@@ -73,6 +85,11 @@ ui_alert(int alertId, const char* s1, const char* s2, const char* s3)
 		type = B_STOP_ALERT;
 
 	std::string message = Substitute(alert->message, s1, s2, s3);
+	if (alertId == GameSavedAlert) {
+		// The Palm's file name isn't where this build keeps it
+		message = std::string("For debugging purposes, a snapshot of your current game "
+			"has been made and is stored in the file ") + SettingsPath("Snapshot").Path() + ".";
+	}
 	BString buttons[3];
 	for (int i = 0; i < alert->buttonCount && i < 3; i++)
 		buttons[i] = SentenceCase(alert->buttons[i]);
@@ -121,18 +138,6 @@ ui_do_dialog(FormPtr form)
 	if (form->resource->id == DumpCargoForm)
 		return DoDumpCargoDialog();
 	return (new FormDialog(form))->Go();
-}
-
-
-static BPath
-SettingsPath(const char* name)
-{
-	BPath path;
-	find_directory(B_USER_SETTINGS_DIRECTORY, &path, true);
-	path.Append("Space Trader");
-	create_directory(path.Path(), 0755);
-	path.Append(name);
-	return path;
 }
 
 

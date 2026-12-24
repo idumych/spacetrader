@@ -286,6 +286,11 @@ FormDialog::_Build()
 	}
 	if (buttons.size() == 1)
 		fCancelButton = res->objects[buttons[0]].id;
+
+	// Wide enough for the whole title in the tab (the empty high score list
+	// is narrower than its name)
+	buttonRow->SetExplicitMinSize(BSize(be_bold_font->StringWidth(Title()) + 50,
+		B_SIZE_UNSET));
 }
 
 
