@@ -41,7 +41,7 @@
 
 static Boolean MessageHasBeenShown = false;
 
-static void DrawSpecialCargoForm()
+void DrawSpecialCargoForm()
 {
     FormPtr frmP;
 	int Line;
@@ -110,6 +110,7 @@ static void DrawSpecialCargoForm()
 }
 
 
+#ifdef PALM_UI
 Boolean SpecialCargoFormHandleEvent( EventPtr eventP )
 {
     Boolean handled = false;
@@ -145,6 +146,8 @@ Boolean SpecialCargoFormHandleEvent( EventPtr eventP )
 	
 	return handled;
 }
+#endif
+
 
 
 /***********************************************************************

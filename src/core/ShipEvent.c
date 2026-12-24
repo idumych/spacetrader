@@ -34,7 +34,7 @@
 
 #include "external.h"
 
-static void DrawCurrentShipForm()
+void DrawCurrentShipForm()
 {
     FormPtr frmP = FrmGetActiveForm();
 	int i, j, k, Line, FirstEmptySlot;
@@ -169,6 +169,7 @@ static void DrawCurrentShipForm()
 // *************************************************************************
 // Event handler for the Current Ship screen
 // ********************************************************************
+#ifdef PALM_UI
 Boolean CurrentShipFormHandleEvent( EventPtr eventP )
 {
     Boolean handled = false;
@@ -206,3 +207,4 @@ Boolean CurrentShipFormHandleEvent( EventPtr eventP )
 	
 	return handled;
 }
+#endif

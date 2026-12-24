@@ -62,6 +62,13 @@ FormPtr FrmGetActiveForm(void)
 	return sScreenForm;
 }
 
+FormPtr SwapScreenForm(FormPtr form)
+{
+	FormPtr previous = sScreenForm;
+	sScreenForm = form;
+	return previous;
+}
+
 void FrmDrawForm(FormPtr form)
 {
 }
