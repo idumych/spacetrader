@@ -24,6 +24,12 @@
 static const bigtime_t kLightInterval = 220000;
 
 using namespace Canopy;
+using Skin::DrawSurfaceBehind;
+using Skin::Glow;
+using Skin::Random;
+using Skin::Rgba;
+using Skin::RoundRectShape;
+using Skin::WithAlpha;
 
 
 namespace {

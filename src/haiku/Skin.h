@@ -15,9 +15,11 @@
 #include <View.h>
 
 #include <string>
+#include <vector>
 
 class BCardLayout;
 class BGroupLayout;
+class BShape;
 
 namespace Skin {
 
@@ -60,6 +62,29 @@ enum Style {
 
 rgb_color	StyleColor(Style style);
 bool		StyleGlows(Style style);
+
+// A small random generator of our own: DrawShip reseeds rand()
+struct Random {
+	uint32 state;
+
+	Random(uint32 seed) : state(seed * 2654435761u + 1) {}
+
+	float Next()
+	{
+		state = state * 1664525u + 1013904223u;
+		return (state >> 8) / 16777216.0f;
+	}
+};
+
+rgb_color	Rgba(uint8 r, uint8 g, uint8 b, uint8 a = 255);
+// alpha 0…1
+rgb_color	WithAlpha(rgb_color color, float alpha);
+// A rounded rectangle as a shape, for ClipToShape(); the caller deletes it
+BShape*		RoundRectShape(BRect rect, float radius);
+// A soft round light: a radial gradient from `color` to clear, with an
+// optional stop of `midAlpha` (0…1) at `midStop` (0…1)
+void		Glow(BView* view, BPoint center, float radius, rgb_color color,
+				float midStop = -1, float midAlpha = 0);
 
 // #pragma mark - Drawing primitives (all coordinates in the view's own)
 
@@ -117,6 +142,10 @@ public:
 // B_TRANSPARENT_COLOR as its view colour.
 void		DrawBackground(BView* view, BRect updateRect);
 
+// Paints the surface `view` sits on into `into` (an off-screen view the
+// size of `view`), so a view drawn off screen looks set into the console
+void		DrawSurfaceBehind(BView* into, BView* view);
+
 
 // A plain container that shows the surface under it: use it for groups of
 // views on a surface, so the gaps between them don't show stale pixels
@@ -156,6 +185,24 @@ class GlassView : public Surface {
 public:
 						GlassView(const char* name);
 	virtual	void		DrawSurface(BView* view, BRect updateRect);
+};
+
+// Glass with a table on it: a line between rows, and a wash in `wash`
+// (fading from `fromAlpha` to `toAlpha`) on highlighted rows. Rows are
+// known by their first view.
+class TableView : public GlassView {
+public:
+						TableView(const char* name, rgb_color wash, uint8 fromAlpha,
+							uint8 toAlpha);
+	virtual	void		DrawSurface(BView* view, BRect updateRect);
+			void		SetRow(int index, BView* first);
+			void		SetHighlight(int index, bool highlight);
+private:
+			std::vector<BView*>	fRows;
+			std::vector<bool>	fHighlighted;
+			rgb_color	fWash;
+			uint8		fFromAlpha;
+			uint8		fToAlpha;
 };
 
 // A pale green backlit LCD

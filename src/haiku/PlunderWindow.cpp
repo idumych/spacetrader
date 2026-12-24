@@ -1,6 +1,5 @@
 // The Plunder screen: taking the cargo of a ship the commander beat, on the
 // console's glass
-#include <GradientLinear.h>
 #include <GridLayout.h>
 #include <LayoutBuilder.h>
 #include <Window.h>
@@ -21,69 +20,6 @@ using namespace Skin;
 namespace {
 
 enum Action { kSteal, kStealAll, kDump, kDone };
-
-
-// The glass the table is on: a line between rows, and a cyan wash on the
-// rows with something to take
-class PlunderTable : public GlassView {
-public:
-	PlunderTable()
-		:
-		GlassView("table")
-	{
-		for (int i = 0; i < MAXTRADEITEM; i++) {
-			fRow[i] = NULL;
-			fLoot[i] = false;
-		}
-	}
-
-	void SetRow(int i, BView* first)
-	{
-		fRow[i] = first;
-	}
-
-	void SetLoot(int i, bool loot)
-	{
-		if (loot == fLoot[i])
-			return;
-		fLoot[i] = loot;
-		InvalidateSurface();
-	}
-
-	virtual void DrawSurface(BView* view, BRect updateRect)
-	{
-		GlassView::DrawSurface(view, updateRect);
-		BRect bounds = Bounds();
-		view->PushState();
-		view->SetDrawingMode(B_OP_ALPHA);
-		view->SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
-		for (int i = 0; i < MAXTRADEITEM; i++) {
-			if (fRow[i] == NULL)
-				continue;
-			BRect frame = fRow[i]->Frame();
-			float gap = i + 1 < MAXTRADEITEM && fRow[i + 1] != NULL
-				? (fRow[i + 1]->Frame().top - frame.bottom) / 2 : Px(4);
-			float top = i > 0 && fRow[i - 1] != NULL
-				? frame.top - (frame.top - fRow[i - 1]->Frame().bottom) / 2 : frame.top - gap;
-			BRect row(bounds.left + Px(4), top, bounds.right - Px(4), frame.bottom + gap);
-			if (fLoot[i]) {
-				BGradientLinear wash(row.LeftTop(), row.RightTop());
-				wash.AddColor(make_color(79, 220, 255, 26), 0);
-				wash.AddColor(make_color(79, 220, 255, 6), 255);
-				view->FillRect(row, wash);
-			}
-			if (i > 0) {
-				view->SetHighColor(120, 170, 255, 22);
-				view->StrokeLine(row.LeftTop(), row.RightTop());
-			}
-		}
-		view->PopState();
-	}
-
-private:
-	BView*	fRow[MAXTRADEITEM];
-	bool	fLoot[MAXTRADEITEM];
-};
 
 
 // A table cell, at least as wide as `widest`
@@ -127,7 +63,7 @@ private:
 			bool		_Act(Action action, int item);
 
 			int			fNarcotics;
-			PlunderTable*	fTable;
+			TableView*	fTable;
 			Label*		fName[MAXTRADEITEM];
 			Label*		fVictim[MAXTRADEITEM];
 			Label*		fCargo[MAXTRADEITEM];
@@ -149,7 +85,8 @@ PlunderWindow::PlunderWindow(BWindow* parent)
 	fBayBar = new LedBarView("bay bar", 15, 210, 16);
 	Key* done = _Button("Done", kDone);
 
-	fTable = new PlunderTable();
+	// What the opponent carries gets a cyan wash
+	fTable = new TableView("table", Rgba(79, 220, 255), 26, 6);
 	BGridLayout* grid;
 	BLayoutBuilder::Grid<>(fTable, Px(8), Px(7))
 		.GetLayout(&grid)
@@ -225,12 +162,10 @@ PlunderWindow::_Button(const char* label, Action action, int item, KeyColor colo
 		BFont font(be_bold_font);
 		font.SetSize(be_plain_font->Size() * 11.5f / 12);
 		key->SetFont(&font);
-		key->SetExplicitSize(BSize(ceilf(font.StringWidth(label) + Px(22)), ceilf(Px(26))));
+		key->SetExplicitMinSize(BSize(B_SIZE_UNSET, ceilf(Px(26))));
 	} else {
-		// As wide as the bold label (BButton measured it before Key made
-		// it bold)
-		key->SetExplicitSize(BSize(std::max(Px(96),
-			ceilf(be_bold_font->StringWidth(label) + Px(24))), ceilf(Px(28))));
+		// No narrower than the mockup's keys
+		key->SetExplicitMinSize(BSize(ceilf(Px(96)), ceilf(Px(28))));
 	}
 	return key;
 }
@@ -250,7 +185,7 @@ PlunderWindow::UpdateFromGame()
 		fName[i]->SetStyle(loot ? kStyleWhite : kStyleText);
 		fSteal[i]->SetEnabled(loot);
 		fStealAll[i]->SetEnabled(loot);
-		fTable->SetLoot(i, loot);
+		fTable->SetHighlight(i, loot);
 	}
 	int bays = TotalCargoBays();
 	fBays->SetText(("Cargo bays: " + std::to_string(FilledCargoBays()) + "/"

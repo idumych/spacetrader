@@ -11,7 +11,12 @@
 
 #include "Skin.h"
 
+using Skin::Glow;
 using Skin::Px;
+using Skin::Random;
+using Skin::Rgba;
+using Skin::RoundRectShape;
+using Skin::WithAlpha;
 
 // The mockup's canopy at 1x: a steel frame round the glass
 static const float kFrameWidth = 16;
@@ -21,86 +26,6 @@ static const float kRivetStep = 34;
 
 
 namespace Canopy {
-
-rgb_color
-Rgba(uint8 r, uint8 g, uint8 b, uint8 a)
-{
-	return make_color(r, g, b, a);
-}
-
-
-rgb_color
-WithAlpha(rgb_color c, float alpha)
-{
-	c.alpha = (uint8)std::max(0.0f, std::min(255.0f, alpha * 255));
-	return c;
-}
-
-
-BShape*
-RoundRectShape(BRect r, float radius)
-{
-	// Four quarter circles as Béziers
-	const float k = 0.5523f * radius;
-	BShape* shape = new BShape;
-	shape->MoveTo(BPoint(r.left + radius, r.top));
-	shape->LineTo(BPoint(r.right - radius, r.top));
-	BPoint cp[3] = {BPoint(r.right - radius + k, r.top), BPoint(r.right, r.top + radius - k),
-		BPoint(r.right, r.top + radius)};
-	shape->BezierTo(cp);
-	shape->LineTo(BPoint(r.right, r.bottom - radius));
-	BPoint cp2[3] = {BPoint(r.right, r.bottom - radius + k),
-		BPoint(r.right - radius + k, r.bottom), BPoint(r.right - radius, r.bottom)};
-	shape->BezierTo(cp2);
-	shape->LineTo(BPoint(r.left + radius, r.bottom));
-	BPoint cp3[3] = {BPoint(r.left + radius - k, r.bottom), BPoint(r.left, r.bottom - radius + k),
-		BPoint(r.left, r.bottom - radius)};
-	shape->BezierTo(cp3);
-	shape->LineTo(BPoint(r.left, r.top + radius));
-	BPoint cp4[3] = {BPoint(r.left, r.top + radius - k), BPoint(r.left + radius - k, r.top),
-		BPoint(r.left + radius, r.top)};
-	shape->BezierTo(cp4);
-	shape->Close();
-	return shape;
-}
-
-
-// A soft round light: a radial gradient from `color` to clear
-void
-Glow(BView* view, BPoint center, float radius, rgb_color color, float midStop,
-	float midAlpha)
-{
-	BGradientRadial gradient(center, radius);
-	gradient.AddColor(color, 0);
-	if (midStop > 0)
-		gradient.AddColor(WithAlpha(color, midAlpha), midStop * 255);
-	gradient.AddColor(WithAlpha(color, 0), 255);
-	view->FillEllipse(center, radius, radius, gradient);
-}
-
-
-
-void
-DrawSurfaceBehind(BView* into, BView* view)
-{
-	BView* surface = view->Parent();
-	BPoint offset = view->Frame().LeftTop();
-	while (surface != NULL && dynamic_cast<Skin::Surface*>(surface) == NULL) {
-		offset = surface->ConvertToParent(offset);
-		surface = surface->Parent();
-	}
-	BRect bounds = view->Bounds();
-	if (surface == NULL) {
-		into->SetHighColor(ui_color(B_PANEL_BACKGROUND_COLOR));
-		into->FillRect(bounds);
-		return;
-	}
-	into->PushState();
-	into->SetOrigin(-offset.x, -offset.y);
-	static_cast<Skin::Surface*>(surface)->DrawSurface(into, bounds.OffsetByCopy(offset));
-	into->PopState();
-}
-
 
 // Where the steel frame is: the bounds, less room for its shadow
 static BRect

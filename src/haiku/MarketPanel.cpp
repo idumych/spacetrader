@@ -1,6 +1,5 @@
 // The Market tab: the original's Buy Cargo, Sell Cargo and Average Prices
 // screens in one glass table
-#include <GradientLinear.h>
 #include <GridLayout.h>
 #include <LayoutBuilder.h>
 #include <SpaceLayoutItem.h>
@@ -22,69 +21,6 @@ namespace {
 enum Action { kBuy, kSell };
 
 
-// The glass the table is on: a line between rows, and an amber wash on the
-// rows with cargo in the hold
-class MarketTable : public GlassView {
-public:
-	MarketTable()
-		:
-		GlassView("table")
-	{
-		for (int i = 0; i < MAXTRADEITEM; i++) {
-			fRow[i] = NULL;
-			fHeld[i] = false;
-		}
-	}
-
-	void SetRow(int i, BView* first)
-	{
-		fRow[i] = first;
-	}
-
-	void SetHeld(int i, bool held)
-	{
-		if (held == fHeld[i])
-			return;
-		fHeld[i] = held;
-		InvalidateSurface();
-	}
-
-	virtual void DrawSurface(BView* view, BRect updateRect)
-	{
-		GlassView::DrawSurface(view, updateRect);
-		BRect bounds = Bounds();
-		view->PushState();
-		view->SetDrawingMode(B_OP_ALPHA);
-		view->SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
-		for (int i = 0; i < MAXTRADEITEM; i++) {
-			if (fRow[i] == NULL)
-				continue;
-			BRect frame = fRow[i]->Frame();
-			float gap = i + 1 < MAXTRADEITEM && fRow[i + 1] != NULL
-				? (fRow[i + 1]->Frame().top - frame.bottom) / 2 : Px(4);
-			float top = i > 0 && fRow[i - 1] != NULL
-				? frame.top - (frame.top - fRow[i - 1]->Frame().bottom) / 2 : frame.top - gap;
-			BRect row(bounds.left + Px(4), top, bounds.right - Px(4), frame.bottom + gap);
-			if (fHeld[i]) {
-				BGradientLinear wash(row.LeftTop(), row.RightTop());
-				wash.AddColor(make_color(255, 180, 58, 30), 0);
-				wash.AddColor(make_color(255, 180, 58, 8), 255);
-				view->FillRect(row, wash);
-			}
-			if (i > 0) {
-				view->SetHighColor(120, 170, 255, 22);
-				view->StrokeLine(row.LeftTop(), row.RightTop());
-			}
-		}
-		view->PopState();
-	}
-
-private:
-	BView*	fRow[MAXTRADEITEM];
-	bool	fHeld[MAXTRADEITEM];
-};
-
-
 class MarketPanel : public Panel {
 public:
 						MarketPanel();
@@ -98,7 +34,7 @@ private:
 			Key*		_Key(const char* label, Action action, int item);
 			void		_Act(Action action, int item);
 
-			MarketTable*	fTable;
+			TableView*	fTable;
 			Label*		fName[MAXTRADEITEM];
 			Label*		fBuyPrice[MAXTRADEITEM];
 			Label*		fAvailable[MAXTRADEITEM];
@@ -172,7 +108,8 @@ MarketPanel::MarketPanel()
 	crFont.SetSize(be_plain_font->Size() * 13 / 12);
 	cr->SetFont(&crFont);
 
-	fTable = new MarketTable();
+	// Rows with cargo in the hold get an amber wash
+	fTable = new TableView("table", kAmber, 30, 8);
 	BGridLayout* grid;
 	BLayoutBuilder::Grid<>(fTable, Px(5), Px(7))
 		.GetLayout(&grid)
@@ -352,7 +289,7 @@ MarketPanel::UpdateFromGame()
 		fTarget[i]->SetStyle(style);
 		// A good buy for the target is in bold, what's in the hold in amber
 		fName[i]->SetStyle(held ? kStyleAmber : better ? kStyleWhite : kStyleText);
-		fTable->SetHeld(i, held);
+		fTable->SetHighlight(i, held);
 	}
 
 	SBufBays();

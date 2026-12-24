@@ -5,6 +5,7 @@
 #include <GradientLinear.h>
 #include <GradientRadial.h>
 #include <GradientRadialFocus.h>
+#include <Shape.h>
 #include <GroupLayout.h>
 #include <LayoutBuilder.h>
 #include <String.h>
@@ -29,7 +30,7 @@ Hex(uint32 hex, uint8 alpha = 255)
 
 
 rgb_color
-WithAlpha(rgb_color color, uint8 alpha)
+Faded(rgb_color color, uint8 alpha)
 {
 	color.alpha = alpha;
 	return color;
@@ -170,6 +171,62 @@ rgb_color
 GaugeColor(float fraction)
 {
 	return fraction < 0.25f ? kRed : fraction < 0.5f ? kAmber : kGreen;
+}
+
+
+rgb_color
+Rgba(uint8 r, uint8 g, uint8 b, uint8 a)
+{
+	return make_color(r, g, b, a);
+}
+
+
+rgb_color
+WithAlpha(rgb_color c, float alpha)
+{
+	c.alpha = (uint8)std::max(0.0f, std::min(255.0f, alpha * 255));
+	return c;
+}
+
+
+BShape*
+RoundRectShape(BRect r, float radius)
+{
+	// Four quarter circles as Béziers
+	const float k = 0.5523f * radius;
+	BShape* shape = new BShape;
+	shape->MoveTo(BPoint(r.left + radius, r.top));
+	shape->LineTo(BPoint(r.right - radius, r.top));
+	BPoint cp[3] = {BPoint(r.right - radius + k, r.top), BPoint(r.right, r.top + radius - k),
+		BPoint(r.right, r.top + radius)};
+	shape->BezierTo(cp);
+	shape->LineTo(BPoint(r.right, r.bottom - radius));
+	BPoint cp2[3] = {BPoint(r.right, r.bottom - radius + k),
+		BPoint(r.right - radius + k, r.bottom), BPoint(r.right - radius, r.bottom)};
+	shape->BezierTo(cp2);
+	shape->LineTo(BPoint(r.left + radius, r.bottom));
+	BPoint cp3[3] = {BPoint(r.left + radius - k, r.bottom), BPoint(r.left, r.bottom - radius + k),
+		BPoint(r.left, r.bottom - radius)};
+	shape->BezierTo(cp3);
+	shape->LineTo(BPoint(r.left, r.top + radius));
+	BPoint cp4[3] = {BPoint(r.left, r.top + radius - k), BPoint(r.left + radius - k, r.top),
+		BPoint(r.left + radius, r.top)};
+	shape->BezierTo(cp4);
+	shape->Close();
+	return shape;
+}
+
+
+void
+Glow(BView* view, BPoint center, float radius, rgb_color color, float midStop,
+	float midAlpha)
+{
+	BGradientRadial gradient(center, radius);
+	gradient.AddColor(color, 0);
+	if (midStop > 0)
+		gradient.AddColor(WithAlpha(color, midAlpha), midStop * 255);
+	gradient.AddColor(WithAlpha(color, 0.0f), 255);
+	view->FillEllipse(center, radius, radius, gradient);
 }
 
 
@@ -451,8 +508,8 @@ DrawLamp(BView* view, BPoint center, float radius, rgb_color color, bool on)
 	AlphaMode(view);
 	if (on) {
 		BGradientRadial halo(center, radius * 2.4f);
-		halo.AddColor(WithAlpha(color, 150), 0);
-		halo.AddColor(WithAlpha(color, 0), 255);
+		halo.AddColor(Faded(color, 150), 0);
+		halo.AddColor(Faded(color, 0), 255);
 		view->FillEllipse(center, radius * 2.4f, radius * 2.4f, halo);
 	}
 	BGradientRadialFocus face(center, radius * 1.1f,
@@ -487,7 +544,7 @@ DrawLedBar(BView* view, BRect rect, int count, int lit, rgb_color color)
 		BRect r(rect.left + i * (width + gap), rect.top, rect.left + i * (width + gap) + width - 1,
 			rect.bottom);
 		if (i < lit) {
-			view->SetHighColor(WithAlpha(color, 60));
+			view->SetHighColor(Faded(color, 60));
 			view->FillRoundRect(r.InsetByCopy(-1.5f, -1.5f), radius + 1.5f, radius + 1.5f);
 			BGradientLinear face = Vertical(r);
 			rgb_color top = make_color(std::min(255, color.red + 60),
@@ -497,7 +554,7 @@ DrawLedBar(BView* view, BRect rect, int count, int lit, rgb_color color)
 			face.AddColor(Darker(color, 0.85f), 255);
 			view->FillRoundRect(r, radius, radius, face);
 		} else {
-			view->SetHighColor(WithAlpha(color, 33));
+			view->SetHighColor(Faded(color, 33));
 			view->FillRoundRect(r, radius, radius);
 		}
 	}
@@ -582,11 +639,11 @@ DrawSevenSegment(BView* view, BRect rect, const char* text, int digits, rgb_colo
 				q = BPoint(x0 + q.x + (h - q.y) * kSkew, rect.top + q.y);
 			bool lit = strchr(on, seg) != NULL;
 			if (lit) {
-				view->SetHighColor(WithAlpha(color, 70));
+				view->SetHighColor(Faded(color, 70));
 				view->StrokePolygon(p, 6, true);
 				view->SetHighColor(color);
 			} else
-				view->SetHighColor(WithAlpha(color, 23));
+				view->SetHighColor(Faded(color, 23));
 			view->FillPolygon(p, 6);
 		}
 	}
@@ -718,12 +775,12 @@ DrawGlowString(BView* view, const char* text, BPoint where, rgb_color color, boo
 	view->PushState();
 	AlphaMode(view);
 	if (glow) {
-		rgb_color halo = WithAlpha(color, 40);
+		rgb_color halo = Faded(color, 40);
 		view->SetHighColor(halo);
 		const BPoint near[] = { BPoint(-1, 0), BPoint(1, 0), BPoint(0, -1), BPoint(0, 1) };
 		for (const BPoint& d : near)
 			view->DrawString(text, where + d);
-		view->SetHighColor(WithAlpha(color, 18));
+		view->SetHighColor(Faded(color, 18));
 		const BPoint far[] = { BPoint(-1.5f, -1.5f), BPoint(1.5f, -1.5f), BPoint(-1.5f, 1.5f),
 			BPoint(1.5f, 1.5f) };
 		for (const BPoint& d : far)
@@ -742,11 +799,11 @@ DrawStyledString(BView* view, const char* text, BPoint where, Style style)
 		view->PushState();
 		AlphaMode(view);
 		rgb_color glow = GlowColor(style);
-		view->SetHighColor(WithAlpha(glow, 46));
+		view->SetHighColor(Faded(glow, 46));
 		const BPoint near[] = { BPoint(-1, 0), BPoint(1, 0), BPoint(0, -1), BPoint(0, 1) };
 		for (const BPoint& d : near)
 			view->DrawString(text, where + d);
-		view->SetHighColor(WithAlpha(glow, 20));
+		view->SetHighColor(Faded(glow, 20));
 		const BPoint far[] = { BPoint(-1.5f, -1.5f), BPoint(1.5f, -1.5f), BPoint(-1.5f, 1.5f),
 			BPoint(1.5f, 1.5f) };
 		for (const BPoint& d : far)
@@ -855,6 +912,28 @@ DrawBackground(BView* view, BRect updateRect)
 }
 
 
+void
+DrawSurfaceBehind(BView* into, BView* view)
+{
+	BView* surface = view->Parent();
+	BPoint offset = view->Frame().LeftTop();
+	while (surface != NULL && dynamic_cast<Surface*>(surface) == NULL) {
+		offset = surface->ConvertToParent(offset);
+		surface = surface->Parent();
+	}
+	BRect bounds = view->Bounds();
+	if (surface == NULL) {
+		into->SetHighColor(ui_color(B_PANEL_BACKGROUND_COLOR));
+		into->FillRect(bounds);
+		return;
+	}
+	into->PushState();
+	into->SetOrigin(-offset.x, -offset.y);
+	static_cast<Surface*>(surface)->DrawSurface(into, bounds.OffsetByCopy(offset));
+	into->PopState();
+}
+
+
 ClearView::ClearView(const char* name, BLayout* layout)
 	:
 	BView(name, B_WILL_DRAW | B_FULL_UPDATE_ON_RESIZE, layout)
@@ -939,6 +1018,69 @@ void
 LcdView::DrawSurface(BView* view, BRect updateRect)
 {
 	DrawLcd(view, Bounds());
+}
+
+
+TableView::TableView(const char* name, rgb_color wash, uint8 fromAlpha, uint8 toAlpha)
+	:
+	GlassView(name),
+	fWash(wash),
+	fFromAlpha(fromAlpha),
+	fToAlpha(toAlpha)
+{
+}
+
+
+void
+TableView::SetRow(int index, BView* first)
+{
+	if (index >= (int)fRows.size()) {
+		fRows.resize(index + 1, NULL);
+		fHighlighted.resize(index + 1, false);
+	}
+	fRows[index] = first;
+}
+
+
+void
+TableView::SetHighlight(int index, bool highlight)
+{
+	if (index < 0 || index >= (int)fRows.size() || fHighlighted[index] == highlight)
+		return;
+	fHighlighted[index] = highlight;
+	InvalidateSurface();
+}
+
+
+void
+TableView::DrawSurface(BView* view, BRect updateRect)
+{
+	GlassView::DrawSurface(view, updateRect);
+	BRect bounds = Bounds();
+	int count = fRows.size();
+	view->PushState();
+	AlphaMode(view);
+	for (int i = 0; i < count; i++) {
+		if (fRows[i] == NULL)
+			continue;
+		BRect frame = fRows[i]->Frame();
+		float gap = i + 1 < count && fRows[i + 1] != NULL
+			? (fRows[i + 1]->Frame().top - frame.bottom) / 2 : Px(4);
+		float top = i > 0 && fRows[i - 1] != NULL
+			? frame.top - (frame.top - fRows[i - 1]->Frame().bottom) / 2 : frame.top - gap;
+		BRect row(bounds.left + Px(4), top, bounds.right - Px(4), frame.bottom + gap);
+		if (fHighlighted[i]) {
+			BGradientLinear wash(row.LeftTop(), row.RightTop());
+			wash.AddColor(Faded(fWash, fFromAlpha), 0);
+			wash.AddColor(Faded(fWash, fToAlpha), 255);
+			view->FillRect(row, wash);
+		}
+		if (i > 0) {
+			view->SetHighColor(120, 170, 255, 22);
+			view->StrokeLine(row.LeftTop(), row.RightTop());
+		}
+	}
+	view->PopState();
 }
 
 
@@ -1259,7 +1401,7 @@ Key::Draw(BRect updateRect)
 		DrawString(label.String(), BPoint(x, y + 1));
 	} else if (glow.alpha != 0 && enabled) {
 		// A lit label: a halo in the key's colour under the text
-		SetHighColor(WithAlpha(glow, 60));
+		SetHighColor(Faded(glow, 60));
 		const BPoint near[] = { BPoint(-1, 0), BPoint(1, 0), BPoint(0, -1), BPoint(0, 1) };
 		for (const BPoint& d : near)
 			DrawString(label.String(), BPoint(x, y) + d);
@@ -1272,7 +1414,7 @@ Key::Draw(BRect updateRect)
 		rgb_color focus = ui_color(B_KEYBOARD_NAVIGATION_COLOR);
 		BRect ring = cap.InsetByCopy(-Px(1.5f), -Px(1.5f));
 		SetPenSize(std::max(Px(4), 3.f));
-		SetHighColor(WithAlpha(focus, 70));
+		SetHighColor(Faded(focus, 70));
 		StrokeRoundRect(ring, radius + Px(1.5f), radius + Px(1.5f));
 		SetPenSize(std::max(Px(2), 1.5f));
 		SetHighColor(focus);
