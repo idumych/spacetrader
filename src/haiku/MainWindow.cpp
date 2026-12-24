@@ -1,6 +1,9 @@
 #include "MainWindow.h"
 
 #include <Alert.h>
+#ifdef APP_VOS
+#include <AboutWindow.h>
+#endif
 #include <Application.h>
 #include <CardLayout.h>
 #include <LayoutBuilder.h>
@@ -426,6 +429,22 @@ MainWindow::MessageReceived(BMessage* message)
 		}
 		case B_ABOUT_REQUESTED:
 		{
+#ifdef APP_VOS
+			// V\OS's own about window, with the icon and the version
+			BAboutWindow* window = new BAboutWindow("Space Trader",
+				"application/x-vnd.idumych-SpaceTrader");
+			window->AddDescription("Trade, fight and fly your way to a fortune among "
+				"120 star systems. A port of Space Trader 1.2.2 for Palm OS by Pieter "
+				"Spronck, with code by Sam Anderson and Samuel Goldstein, and new "
+				"artwork.");
+			const char* extra[] = { "2000-2002 Pieter Spronck (Space Trader for Palm OS)",
+				NULL };
+			window->AddCopyright(2026, "Ian Dumych", extra);
+			window->AddExtraInfo("Distributed under the GNU General Public License, "
+				"version 2 or later.");
+			window->Show();
+			break;
+#endif
 			BAlert* about = new BAlert("About Space Trader",
 				"Space Trader\n\n"
 				"A port of Space Trader 1.2.2 for Palm OS by Pieter Spronck, "
