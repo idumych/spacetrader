@@ -468,7 +468,6 @@ TargetView::TargetView()
 	fCosts = new Label("costs", "", kStyleLcd);
 	fRange = new Label("range", "Out of range", kStyleLcd, true);
 	fPick = new Label("pick", "Pick a system on the chart", kStyleLcd, true);
-	fPick->SetFont(&big);
 	fPick->SetAlignment(B_ALIGN_CENTER);
 	// Labels take the LCD's width, and a long name doesn't widen the window
 	Label* labels[] = { fName, fDescription, fDistance, fActivity, fCosts, fRange, fPick };
