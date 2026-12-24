@@ -90,7 +90,7 @@ Taken on Renku OS x86_64 in a VM.
 | **Bounty**: 300 credits for the pirate | **Plunder**: steal from a ship that surrendered |
 | ![The Shipyard's list of ships for sale, with the Hornet's details](docs/screenshots/renku-shipyard-ships.png) | ![The Commander tab's status page](docs/screenshots/renku-commander.png) |
 | **Shipyard**: ships for sale, with trade-in prices | **Commander**: skills, money, kills and record |
-| ![The Objectivist newspaper](docs/screenshots/renku-news.png) | ![The Bank tab with a loan taken](docs/screenshots/renku-bank.png) |
+| ![The Royal Times newspaper](docs/screenshots/renku-news.png) | ![The Bank tab with a loan taken](docs/screenshots/renku-bank.png) |
 | **Newspaper**: the local headlines | **Bank**: loans and insurance |
 | ![The Settings window](docs/screenshots/renku-settings.png) | ![The New commander window with skill points shared out](docs/screenshots/renku-new-commander.png) |
 | **Settings**: the original's options in one window | **New commander**: name, difficulty and skills |
@@ -114,8 +114,9 @@ Taken on Renku OS x86_64 in a VM.
 **Where it differs from the original:** the docked screens are tabs beside the chart
 instead of separate screens; the whole window is drawn as a console instead of the
 Palm's black-and-white forms; encounters have animated fights; labels are in
-sentence case; all pictures are new. Dialogs, alerts, the newspaper and the Settings
-window are still plain Haiku windows.
+sentence case; all pictures are new. The game's own windows (the newspaper,
+Settings, New commander, special events, the end of a game) are drawn as the
+console too; alerts and the amount dialogs are plain Haiku ones.
 
 ## Platforms
 
