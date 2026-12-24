@@ -23,6 +23,7 @@ public:
 	virtual	void		MessageReceived(BMessage* message);
 	virtual	void		MouseDown(BPoint where);
 	virtual	BSize		MinSize();
+	virtual	BSize		PreferredSize();
 
 	// Animates one shot at once, in the calling window thread (ui_shot)
 			void		PlayShot(bool commanderFires, int outcome, long shieldDamage,

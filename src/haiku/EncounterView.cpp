@@ -13,9 +13,11 @@
 
 #include <algorithm>
 
+#include "EncounterWindow.h"
 #include "Hooks.h"
 #include "Messages.h"
 #include "ShipArt.h"
+#include "Skin.h"
 #include "Game.h"
 
 static const bigtime_t kLightInterval = 220000;
@@ -230,7 +232,7 @@ EncounterView::DetachedFromWindow()
 float
 EncounterView::_Scale() const
 {
-	return be_plain_font->Size() / 12;
+	return Skin::Scale();
 }
 
 
@@ -239,6 +241,14 @@ EncounterView::MinSize()
 {
 	float s = _Scale();
 	return BSize(560 * s, 250 * s);
+}
+
+
+BSize
+EncounterView::PreferredSize()
+{
+	float s = _Scale();
+	return BSize(688 * s, 282 * s);
 }
 
 
@@ -312,15 +322,23 @@ EncounterView::_BuildBackground()
 	view->SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
 	const float s = _Scale();
 
-	// The window's enamel, lined up with the rest of the console
-	BPoint top = ConvertFromScreen(Window()->ConvertToScreen(Window()->Bounds().LeftTop()));
-	BPoint bottom = ConvertFromScreen(Window()->ConvertToScreen(
-		Window()->Bounds().LeftBottom()));
-	BGradientLinear enamel(top, bottom);
-	enamel.AddColor(Rgba(0x2a, 0x3b, 0x5e), 0);
-	enamel.AddColor(Rgba(0x1c, 0x2a, 0x46), 102);
-	enamel.AddColor(Rgba(0x12, 0x1b, 0x30), 255);
-	view->FillRect(bounds, enamel);
+	// The console the canopy is set in shows in its corners
+	BView* surface = Parent();
+	BPoint offset = Frame().LeftTop();
+	while (surface != NULL && dynamic_cast<Skin::Surface*>(surface) == NULL) {
+		offset = surface->ConvertToParent(offset);
+		surface = surface->Parent();
+	}
+	if (surface != NULL) {
+		view->PushState();
+		view->SetOrigin(-offset.x, -offset.y);
+		static_cast<Skin::Surface*>(surface)->DrawSurface(view,
+			bounds.OffsetByCopy(offset));
+		view->PopState();
+	} else {
+		view->SetHighColor(ui_color(B_PANEL_BACKGROUND_COLOR));
+		view->FillRect(bounds);
+	}
 
 	// Steel frame: drop shadow, brushed face, outline and lip
 	BRect frame = bounds.InsetByCopy(1, 1);
@@ -855,6 +873,9 @@ EncounterView::PlayShot(bool commanderFires, int outcome, long shieldDamage, lon
 		_Frame(16000);
 	}
 	fProgress = 1;
+	// The game took the damage off already; the gauges show it now
+	if (EncounterWindow* window = dynamic_cast<EncounterWindow*>(Window()))
+		window->UpdateGauges();
 
 	if (kills) {
 		fIntact = false;
