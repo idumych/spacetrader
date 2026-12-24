@@ -8,7 +8,9 @@
 // a nearly full hold; "shipyard" docks at a hi-tech system with a
 // mercenary for hire; "destroyed" starts in an encounter with a pirate
 // that destroys our Flea at its first shot; "utopia" docks at Utopia with
-// the moon bought, so its special event ends the game.
+// the moon bought, so its special event ends the game; "police" starts at
+// a police inspection; "pirate" in a fight with a pirate Gnat that one hit
+// destroys.
 // Build: make obj/test/make-save
 #include <stdio.h>
 #include <stdlib.h>
@@ -79,6 +81,21 @@ int main(int argc, char** argv)
 		WarpSystem = COMMANDER.CurSystem;
 		Clicks = 10;
 		EncounterType = PIRATEATTACK;
+		CurForm = EncounterForm;
+	}
+	if (strcmp(mode, "police") == 0 || strcmp(mode, "pirate") == 0) {
+		int police = strcmp(mode, "police") == 0;
+		Opponent = Ship;
+		Opponent.Type = police ? 2 : 1;	/* Firefly, Gnat */
+		Opponent.Hull = police ? Shiptype[2].HullStrength : 1;
+		for (i = 0; i < MAXSHIELD; i++) {
+			Opponent.Shield[i] = -1;
+			Opponent.ShieldStrength[i] = 0;
+		}
+		Ship.Tribbles = 0;
+		WarpSystem = COMMANDER.CurSystem;
+		Clicks = 3;
+		EncounterType = police ? POLICEINSPECTION : PIRATEATTACK;
 		CurForm = EncounterForm;
 	}
 	if (strcmp(mode, "plunder") == 0) {

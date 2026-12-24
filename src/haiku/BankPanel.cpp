@@ -1,8 +1,7 @@
-// The Bank tab: the original's Bank screen, loans and insurance
-#include <Button.h>
+// The Bank tab: the original's Bank screen, loans and insurance, as two
+// instrument insets with seven-segment readouts
+#include <GridLayout.h>
 #include <LayoutBuilder.h>
-#include <SpaceLayoutItem.h>
-#include <StringView.h>
 #include <Window.h>
 
 #include <algorithm>
@@ -11,30 +10,30 @@
 #include "Hooks.h"
 #include "Messages.h"
 #include "Panel.h"
+#include "Skin.h"
 #include "Game.h"
+
+using namespace Skin;
 
 namespace {
 
 enum Action { kGetLoan, kPayBack, kInsurance };
 
 
-BStringView*
-Cell(const char* text = "", bool right = true)
+Label*
+Caption(const char* text)
 {
-	BStringView* view = new BStringView("cell", text);
-	view->SetAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT);
-	view->SetExplicitAlignment(BAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT,
-		B_ALIGN_VERTICAL_CENTER));
+	Label* view = new Label("caption", text, kStyleEngraved);
+	view->SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, B_ALIGN_VERTICAL_CENTER));
 	return view;
 }
 
 
-BStringView*
-Heading(const char* text)
+Label*
+Unit(const char* text)
 {
-	BStringView* view = Cell(text, false);
-	BFont bold(be_bold_font);
-	view->SetFont(&bold);
+	Label* view = new Label("unit", text, kStyleEngraved);
+	view->SetExplicitAlignment(BAlignment(B_ALIGN_LEFT, B_ALIGN_VERTICAL_CENTER));
 	return view;
 }
 
@@ -49,20 +48,23 @@ public:
 	virtual	int			HelpString() const { return BankString; }
 
 private:
-			BButton*	_Button(const char* label, Action action);
+			Key*		_Key(const char* label, Action action, KeyColor color);
 			void		_Act(Action action);
 			void		_GetLoan();
 			void		_PayBack();
 
-			BStringView*	fDebt;
-			BStringView*	fMaxLoan;
-			BStringView*	fShipValue;
-			BStringView*	fNoClaim;
-			BStringView*	fCosts;
-			BStringView*	fCash;
-			BButton*	fGetLoan;
-			BButton*	fPayBack;
-			BButton*	fInsurance;
+			InsetView*	fLoan;
+			InsetView*	fInsuranceInset;
+			SevenSegmentView*	fDebt;
+			SevenSegmentView*	fMaxLoan;
+			SevenSegmentView*	fShipValue;
+			SevenSegmentView*	fNoClaim;
+			Label*		fNoClaimNote;
+			SevenSegmentView*	fCosts;
+			SevenSegmentView*	fCash;
+			Key*		fGetLoan;
+			Key*		fPayBack;
+			Key*		fInsurance;
 };
 
 
@@ -70,63 +72,92 @@ BankPanel::BankPanel()
 	:
 	Panel("Bank")
 {
-	fDebt = Cell();
-	fMaxLoan = Cell();
-	fShipValue = Cell();
-	fNoClaim = Cell();
-	fCosts = Cell();
-	fCash = Cell();
-	fGetLoan = _Button("Get loan" B_UTF8_ELLIPSIS, kGetLoan);
-	fPayBack = _Button("Pay back" B_UTF8_ELLIPSIS, kPayBack);
-	fInsurance = _Button("Stop insurance", kInsurance);
+	fDebt = new SevenSegmentView("debt", 6, kRed, 22);
+	fMaxLoan = new SevenSegmentView("maximum loan", 6, kAmber, 22);
+	fShipValue = new SevenSegmentView("ship value", 7, kCyan, 22);
+	fNoClaim = new SevenSegmentView("no-claim", 2, kGreen, 22);
+	fNoClaimNote = new Label("note", "", kStyleSoft);
+	fCosts = new SevenSegmentView("costs", 5, kAmber, 22);
+	fCash = new SevenSegmentView("cash", 6, kGreen, 24);
+	fGetLoan = _Key("Get loan" B_UTF8_ELLIPSIS, kGetLoan, kKeyGreen);
+	fPayBack = _Key("Pay back" B_UTF8_ELLIPSIS, kPayBack, kKeyAmber);
+	fInsurance = _Key("Stop insurance", kInsurance, kKeyRed);
 
-	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.AddGrid(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
-			.Add(Heading("Loan"), 0, 0)
-			.Add(Cell("Current debt:", false), 0, 1)
-			.Add(fDebt, 1, 1)
-			.Add(Cell("Maximum loan:", false), 0, 2)
-			.Add(fMaxLoan, 1, 2)
-			.AddGroup(B_HORIZONTAL, B_USE_DEFAULT_SPACING, 0, 3, 3)
-				.Add(fGetLoan)
-				.Add(fPayBack)
-				.AddGlue()
-			.End()
-			.Add(BSpaceLayoutItem::CreateVerticalStrut(B_USE_DEFAULT_SPACING), 0, 4)
-			.Add(Heading("Insurance"), 0, 5)
-			.Add(Cell("Current ship:", false), 0, 6)
-			.Add(fShipValue, 1, 6)
-			.Add(Cell("No-claim:", false), 0, 7)
-			.Add(fNoClaim, 1, 7)
-			.Add(Cell("Costs:", false), 0, 8)
-			.Add(fCosts, 1, 8)
-			.AddGroup(B_HORIZONTAL, B_USE_DEFAULT_SPACING, 0, 9, 3)
-				.Add(fInsurance)
-				.AddGlue()
-			.End()
-			.Add(BSpaceLayoutItem::CreateGlue(), 2, 0)
-		.End()
-		.AddGlue()
-		.AddGroup(B_HORIZONTAL)
+	fLoan = new InsetView("loan", "Loan");
+	BLayoutBuilder::Grid<>(fLoan, Px(10), Px(8))
+		.SetInsets(Px(16), fLoan->TitleHeight() + Px(2), Px(16), Px(14))
+		.Add(Caption("Current debt:"), 0, 0)
+		.Add(fDebt, 1, 0)
+		.Add(Unit("cr."), 2, 0)
+		.Add(Caption("Maximum loan:"), 0, 1)
+		.Add(fMaxLoan, 1, 1)
+		.Add(Unit("cr."), 2, 1)
+		.AddGlue(3, 0)
+		.AddGroup(B_HORIZONTAL, Px(8), 0, 2, 4)
+			.Add(fGetLoan)
+			.Add(fPayBack)
 			.AddGlue()
+		.End()
+		.SetColumnWeight(3, 1);
+
+	fInsuranceInset = new InsetView("insurance", "Insurance");
+	BLayoutBuilder::Grid<>(fInsuranceInset, Px(10), Px(8))
+		.SetInsets(Px(16), fInsuranceInset->TitleHeight() + Px(2), Px(16), Px(14))
+		.Add(Caption("Current ship:"), 0, 0)
+		.Add(fShipValue, 1, 0)
+		.Add(Unit("cr."), 2, 0)
+		.Add(Caption("No-claim:"), 0, 1)
+		.AddGroup(B_HORIZONTAL, Px(8), 1, 1, 3)
+			.Add(fNoClaim)
+			.Add(Unit("%"))
+			.Add(fNoClaimNote)
+			.AddGlue()
+		.End()
+		.Add(Caption("Costs:"), 0, 2)
+		.Add(fCosts, 1, 2)
+		.Add(Unit("cr. daily"), 2, 2)
+		.AddGlue(3, 0)
+		.AddGroup(B_HORIZONTAL, Px(8), 0, 3, 4)
+			.Add(fInsurance)
+			.AddGlue()
+		.End()
+		.SetColumnWeight(3, 1);
+	// The readouts line up on their right edge
+	BView* readouts[] = { fDebt, fMaxLoan, fShipValue, fCosts };
+	for (BView* readout : readouts)
+		readout->SetExplicitAlignment(BAlignment(B_ALIGN_RIGHT, B_ALIGN_VERTICAL_CENTER));
+
+	Label* cashLabel = new Label("cash label", "Cash", kStyleEngraved);
+	BLayoutBuilder::Group<>(this, B_VERTICAL, Px(12))
+		.SetInsets(Px(16), Px(18), Px(16), Px(18))
+		.Add(fLoan)
+		.Add(fInsuranceInset)
+		.AddGlue()
+		.AddGroup(B_HORIZONTAL, Px(6))
+			.AddGlue()
+			.Add(cashLabel)
 			.Add(fCash)
+			.Add(Unit("cr."))
 		.End();
 }
 
 
-BButton*
-BankPanel::_Button(const char* label, Action action)
+Key*
+BankPanel::_Key(const char* label, Action action, KeyColor color)
 {
 	BMessage* message = new BMessage(kMsgPanelButton);
 	message->AddInt32("action", action);
-	return new BButton(label, message);
+	Key* key = new Key(label, message, color);
+	key->SetExplicitMinSize(BSize(Px(130), B_SIZE_UNSET));
+	key->SetExplicitMaxSize(BSize(Px(130), B_SIZE_UNSET));
+	return key;
 }
 
 
 void
 BankPanel::AttachedToWindow()
 {
+	Panel::AttachedToWindow();
 	fGetLoan->SetTarget(this);
 	fPayBack->SetTarget(this);
 	fInsurance->SetTarget(this);
@@ -242,19 +273,20 @@ BankPanel::UpdateFromGame()
 	if (!playing)
 		return;
 
-	fDebt->SetText((std::to_string(Debt) + " cr.").c_str());
-	fMaxLoan->SetText((std::to_string(MaxLoan()) + " cr.").c_str());
+	fDebt->SetValue(Debt);
+	fMaxLoan->SetValue(MaxLoan());
 	fPayBack->SetEnabled(Debt > 0);
+	fLoan->SetLamp(true, Debt > 0 ? kRed : kGreen);
 
-	fShipValue->SetText((std::to_string(CurrentShipPriceWithoutCargo(true)) + " cr.").c_str());
-	std::string noClaim = std::to_string(std::min<long>(NoClaim, 90)) + "%";
-	if (NoClaim == 90)
-		noClaim += " (maximum)";
-	fNoClaim->SetText(noClaim.c_str());
-	fCosts->SetText((std::to_string(InsuranceMoney()) + " cr. daily").c_str());
+	fShipValue->SetValue(CurrentShipPriceWithoutCargo(true));
+	fNoClaim->SetValue(std::min<long>(NoClaim, 90));
+	fNoClaimNote->SetText(NoClaim == 90 ? "(maximum)" : "");
+	fCosts->SetValue(InsuranceMoney());
 	fInsurance->SetLabel(Insurance ? "Stop insurance" : "Buy insurance");
+	fInsurance->SetKeyColor(Insurance ? kKeyRed : kKeyGreen);
+	fInsuranceInset->SetLamp(Insurance, kGreen);
 
-	fCash->SetText(("Cash: " + std::to_string(Credits) + " cr.").c_str());
+	fCash->SetValue(Credits);
 }
 
 }	// namespace

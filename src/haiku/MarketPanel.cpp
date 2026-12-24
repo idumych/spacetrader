@@ -1,9 +1,8 @@
 // The Market tab: the original's Buy Cargo, Sell Cargo and Average Prices
-// screens in one table
-#include <Button.h>
+// screens in one glass table
 #include <GridLayout.h>
 #include <LayoutBuilder.h>
-#include <StringView.h>
+#include <SpaceLayoutItem.h>
 #include <Window.h>
 
 #include <string>
@@ -11,12 +10,16 @@
 #include "Hooks.h"
 #include "Messages.h"
 #include "Panel.h"
+#include "Skin.h"
 #include "Game.h"
+
+using namespace Skin;
 
 namespace {
 
 // The amount dialogs have the original's All and None buttons
 enum Action { kBuy, kSell };
+
 
 class MarketPanel : public Panel {
 public:
@@ -28,42 +31,59 @@ public:
 	virtual	int			HelpString() const { return BuyCargoString; }
 
 private:
-			BButton*	_Button(const char* label, Action action, int item);
+			Key*		_Key(const char* label, Action action, int item);
 			void		_Act(Action action, int item);
 
-			BStringView*	fName[MAXTRADEITEM];
-			BStringView*	fBuyPrice[MAXTRADEITEM];
-			BStringView*	fAvailable[MAXTRADEITEM];
-			BStringView*	fCargo[MAXTRADEITEM];
-			BStringView*	fSellPrice[MAXTRADEITEM];
-			BStringView*	fPaid[MAXTRADEITEM];
-			BStringView*	fTarget[MAXTRADEITEM];
-			BButton*	fBuy[MAXTRADEITEM];
-			BButton*	fSell[MAXTRADEITEM];
-			BStringView*	fTargetHeading;
-			BStringView*	fBays;
-			BStringView*	fCash;
+			TableView*	fTable;
+			Label*		fName[MAXTRADEITEM];
+			Label*		fBuyPrice[MAXTRADEITEM];
+			Label*		fAvailable[MAXTRADEITEM];
+			Label*		fCargo[MAXTRADEITEM];
+			Label*		fSellPrice[MAXTRADEITEM];
+			Label*		fPaid[MAXTRADEITEM];
+			Label*		fTarget[MAXTRADEITEM];
+			Key*		fBuy[MAXTRADEITEM];
+			Key*		fSell[MAXTRADEITEM];
+			Label*		fTargetHeading;
+			Label*		fBays;
+			LedBarView*	fBayBar;
+			SevenSegmentView*	fCash;
 };
 
 
-BStringView*
-Cell(const char* text = "", bool right = true)
+// A table cell, at least as wide as `widest` so the columns don't change
+// width (and push the window wider) as the prices change
+Label*
+Cell(const char* widest, bool right = true, Style style = kStyleWhite, bool bold = true)
 {
-	BStringView* view = new BStringView("cell", text);
+	Label* view = new Label("cell", "", style, bold);
 	view->SetAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT);
 	view->SetExplicitAlignment(BAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT,
 		B_ALIGN_VERTICAL_CENTER));
+	BFont font;
+	view->GetFont(&font);
+	view->SetExplicitMinSize(BSize(ceilf(font.StringWidth(widest)), B_SIZE_UNSET));
+	view->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 	return view;
 }
 
 
-BStringView*
+Label*
 Heading(const char* text, bool right = true)
 {
-	BStringView* view = Cell(text, right);
-	BFont bold(be_bold_font);
-	view->SetFont(&bold);
+	Label* view = new Label("heading", text, kStyleHeading);
+	view->SetAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT);
+	view->SetExplicitAlignment(BAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT,
+		B_ALIGN_BOTTOM));
+	view->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 	return view;
+}
+
+
+std::string
+CreditText(long amount)
+{
+	return std::to_string(amount) + " cr.";
 }
 
 
@@ -72,40 +92,48 @@ MarketPanel::MarketPanel()
 	Panel("Market")
 {
 	fTargetHeading = Heading("Target");
-	fBays = Cell("", false);
-	fCash = Cell("", true);
+	fTargetHeading->SetStyle(kStyleAmber);
+	BFont font;
+	fTargetHeading->GetFont(&font);
+	fTargetHeading->SetExplicitMinSize(BSize(ceilf(font.StringWidth("+8888 cr.")), B_SIZE_UNSET));
+	fBays = new Label("bays", "", kStyleEngraved);
+	fBays->SetExplicitMinSize(BSize(Px(100), B_SIZE_UNSET));
+	fBayBar = new LedBarView("bay bar", 15, 210, 16);
+	fCash = new SevenSegmentView("cash", 6, kGreen, 26);
+	Label* cashLabel = new Label("cash label", "Cash", kStyleEngraved);
+	cashLabel->SetAlignment(B_ALIGN_RIGHT);
+	cashLabel->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	Label* cr = new Label("cr", "cr.", kStyleEngraved);
+	BFont crFont(be_bold_font);
+	crFont.SetSize(be_plain_font->Size() * 13 / 12);
+	cr->SetFont(&crFont);
 
+	// Rows with cargo in the hold get an amber wash
+	fTable = new TableView("table", kAmber, 30, 8);
 	BGridLayout* grid;
-	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.AddGrid(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
-			.GetLayout(&grid)
-			.Add(Heading("Goods", false), 0, 0)
-			.Add(Heading("Price"), 1, 0)
-			.Add(Heading("For sale"), 2, 0)
-			.Add(Heading("In hold"), 4, 0)
-			.Add(Heading("Offer"), 5, 0)
-			.Add(Heading("Paid"), 7, 0)
-			.Add(fTargetHeading, 8, 0)
-		.End()
-		.AddGroup(B_HORIZONTAL)
-			.Add(fBays)
-			.AddGlue()
-			.Add(fCash)
-		.End()
-		.AddGlue();
+	BLayoutBuilder::Grid<>(fTable, Px(5), Px(7))
+		.GetLayout(&grid)
+		.SetInsets(Px(8), Px(10), Px(8), Px(10))
+		.Add(Heading("Goods", false), 0, 0)
+		.Add(Heading("Price"), 1, 0)
+		.Add(Heading("For sale"), 2, 0)
+		.Add(Heading("In hold"), 4, 0)
+		.Add(Heading("Offer"), 5, 0)
+		.Add(Heading("Paid"), 7, 0)
+		.Add(fTargetHeading, 8, 0);
 
 	for (int i = 0; i < MAXTRADEITEM; i++) {
 		int row = i + 1;
-		fName[i] = Cell(Tradeitem[i].Name, false);
-		fBuyPrice[i] = Cell();
-		fAvailable[i] = Cell();
-		fBuy[i] = _Button("Buy" B_UTF8_ELLIPSIS, kBuy, i);
-		fCargo[i] = Cell();
-		fSellPrice[i] = Cell();
-		fSell[i] = _Button("Sell" B_UTF8_ELLIPSIS, kSell, i);
-		fPaid[i] = Cell();
-		fTarget[i] = Cell();
+		fName[i] = Cell("Narcotics", false, kStyleText);
+		fName[i]->SetText(Tradeitem[i].Name);
+		fBuyPrice[i] = Cell("not sold ");
+		fAvailable[i] = Cell("888");
+		fBuy[i] = _Key("Buy" B_UTF8_ELLIPSIS, kBuy, i);
+		fCargo[i] = Cell("888");
+		fSellPrice[i] = Cell("not wanted");
+		fSell[i] = _Key("Sell" B_UTF8_ELLIPSIS, kSell, i);
+		fPaid[i] = Cell("8888 cr.", true, kStyleAmber);
+		fTarget[i] = Cell("+8888 cr.");
 		grid->AddView(fName[i], 0, row);
 		grid->AddView(fBuyPrice[i], 1, row);
 		grid->AddView(fAvailable[i], 2, row);
@@ -115,27 +143,53 @@ MarketPanel::MarketPanel()
 		grid->AddView(fSell[i], 6, row);
 		grid->AddView(fPaid[i], 7, row);
 		grid->AddView(fTarget[i], 8, row);
+		fTable->SetRow(i, fName[i]);
 	}
+	grid->SetColumnWeight(0, 1.2f);
+	BLayoutItem* glue = BSpaceLayoutItem::CreateGlue();
+	grid->AddItem(glue, 0, MAXTRADEITEM + 1, 9, 1);
+
+	BLayoutBuilder::Group<>(this, B_VERTICAL, Px(10))
+		.SetInsets(Px(14), Px(16), Px(14), Px(16))
+		.Add(fTable, 1)
+		.AddGroup(B_HORIZONTAL, Px(12))
+			.AddGroup(B_VERTICAL, Px(4), 0)
+				.Add(fBays)
+				.Add(fBayBar)
+			.End()
+			.AddGlue()
+			.AddGroup(B_VERTICAL, Px(4), 0)
+				.Add(cashLabel)
+				.AddGroup(B_HORIZONTAL, Px(6))
+					.Add(fCash)
+					.Add(cr)
+				.End()
+			.End()
+		.End();
 }
 
 
-BButton*
-MarketPanel::_Button(const char* label, Action action, int item)
+Key*
+MarketPanel::_Key(const char* label, Action action, int item)
 {
 	BMessage* message = new BMessage(kMsgPanelButton);
 	message->AddInt32("action", action);
 	message->AddInt32("item", item);
-	BButton* button = new BButton(label, message);
+	Key* key = new Key(label, message, action == kBuy ? kKeyGreen : kKeyAmber);
+	BFont font(be_bold_font);
+	font.SetSize(be_plain_font->Size() * 11.5f / 12);
+	key->SetFont(&font);
 	// As wide as "Dump…", the widest label it gets, and no wider
-	BButton widest("Dump" B_UTF8_ELLIPSIS, NULL);
-	button->SetExplicitSize(widest.PreferredSize());
-	return button;
+	key->SetExplicitSize(BSize(ceilf(font.StringWidth("Dump" B_UTF8_ELLIPSIS) + Px(18)),
+		ceilf(Px(26))));
+	return key;
 }
 
 
 void
 MarketPanel::AttachedToWindow()
 {
+	Panel::AttachedToWindow();
 	for (int i = 0; i < MAXTRADEITEM; i++) {
 		fBuy[i]->SetTarget(this);
 		fSell[i]->SetTarget(this);
@@ -196,43 +250,55 @@ MarketPanel::UpdateFromGame()
 	const SOLARSYSTEM& warp = SolarSystem[target ? WarpSystem : 0];
 	std::string heading = target ? SolarSystemName[warp.NameIndex] : "Target";
 	fTargetHeading->SetText(heading.c_str());
+	fTargetHeading->SetStyle(target ? kStyleAmber : kStyleHeading);
 
 	for (int i = 0; i < MAXTRADEITEM && playing; i++) {
 		bool forSale = BuyPrice[i] > 0;
-		fBuyPrice[i]->SetText(forSale ? (std::to_string(BuyPrice[i]) + " cr.").c_str() : "not sold");
+		fBuyPrice[i]->SetText(forSale ? CreditText(BuyPrice[i]).c_str() : "not sold");
+		fBuyPrice[i]->SetStyle(forSale ? kStyleAmber : kStyleDim);
 		fAvailable[i]->SetText(forSale ? std::to_string(CURSYSTEM.Qty[i]).c_str() : "");
 		fBuy[i]->SetEnabled(forSale && CURSYSTEM.Qty[i] > 0);
 
+		bool held = Ship.Cargo[i] > 0;
 		fCargo[i]->SetText(std::to_string(Ship.Cargo[i]).c_str());
+		fCargo[i]->SetStyle(held ? kStyleAmber : kStyleWhite);
 		bool wanted = SellPrice[i] > 0;
-		fSellPrice[i]->SetText(wanted ? (std::to_string(SellPrice[i]) + " cr.").c_str()
-			: "not wanted");
+		fSellPrice[i]->SetText(wanted ? CreditText(SellPrice[i]).c_str() : "not wanted");
+		fSellPrice[i]->SetStyle(wanted ? kStyleCyan : kStyleDim);
 		fSell[i]->SetLabel(wanted ? "Sell" B_UTF8_ELLIPSIS : "Dump" B_UTF8_ELLIPSIS);
-		fSell[i]->SetEnabled(Ship.Cargo[i] > 0);
-		fPaid[i]->SetText(Ship.Cargo[i] > 0
-			? (std::to_string(BuyingPrice[i] / Ship.Cargo[i]) + " cr.").c_str() : "");
+		fSell[i]->SetKeyColor(wanted ? kKeyAmber : kKeyRed);
+		fSell[i]->SetEnabled(held);
+		fPaid[i]->SetText(held ? CreditText(BuyingPrice[i] / Ship.Cargo[i]).c_str() : "");
 
 		// What it sells for at the target (the original's Average Prices)
 		std::string price;
+		Style style = kStyleWhite;
 		bool better = false;
 		if (target) {
 			long p = StandardPrice(i, warp.Size, warp.TechLevel, warp.Politics,
 				warp.Visited ? warp.SpecialResources : -1);
 			if (p > 0) {
 				long difference = forSale ? p - BuyPrice[i] : p;
-				price = (difference > 0 && forSale ? "+" : "") + std::to_string(difference) + " cr.";
+				price = (difference > 0 && forSale ? "+" : "") + CreditText(difference);
+				if (forSale)
+					style = difference > 0 ? kStyleGreen : difference < 0 ? kStyleRed : kStyleWhite;
 				better = forSale && difference > 0 && CURSYSTEM.Qty[i] > 0;
 			}
 		}
 		fTarget[i]->SetText(price.c_str());
-		BFont font(better ? be_bold_font : be_plain_font);
-		fName[i]->SetFont(&font);
-		fName[i]->Invalidate();
+		fTarget[i]->SetStyle(style);
+		// A good buy for the target is in bold, what's in the hold in amber
+		fName[i]->SetStyle(held ? kStyleAmber : better ? kStyleWhite : kStyleText);
+		fTable->SetHighlight(i, held);
 	}
 
 	SBufBays();
 	fBays->SetText(playing ? (std::string("Cargo bays: ") + SBuf).c_str() : "");
-	fCash->SetText(playing ? ("Cash: " + std::to_string(Credits) + " cr.").c_str() : "");
+	if (playing) {
+		int bays = TotalCargoBays();
+		fBayBar->SetLevel(bays, std::min(FilledCargoBays(), bays), &kAmber);
+		fCash->SetValue(Credits);
+	}
 }
 
 }	// namespace

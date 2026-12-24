@@ -6,12 +6,11 @@
 #include <LayoutBuilder.h>
 #include <MenuBar.h>
 #include <MenuItem.h>
-#include <StringView.h>
-#include <TabView.h>
 
 #include <string>
 
 #include "ChartView.h"
+#include "Skin.h"
 #include "EncounterWindow.h"
 #include "Messages.h"
 #include "Screens.h"
@@ -20,45 +19,143 @@
 #include "Game.h"
 
 
+// The steel instrument strip along the bottom: the original's status in
+// readouts and gauges
+class StatusStrip : public Skin::SteelView {
+public:
+						StatusStrip();
+			void		UpdateFromGame();
+
+private:
+			Skin::PlateView*	fName;
+			Skin::SevenSegmentView*	fDay;
+			Skin::SevenSegmentView*	fCredits;
+			Skin::SevenSegmentView*	fDebt;
+			Skin::Label*	fFuelLabel;
+			Skin::LedBarView*	fFuel;
+			Skin::DialView*	fHull;
+			Skin::Label*	fLocation;
+};
+
+
+StatusStrip::StatusStrip()
+	:
+	SteelView("status")
+{
+	using namespace Skin;
+	fName = new PlateView("commander");
+	fDay = new SevenSegmentView("day", 3, kAmber);
+	fCredits = new SevenSegmentView("credits", 6, kGreen);
+	fDebt = new SevenSegmentView("debt", 5, kRed);
+	fFuelLabel = new Label("fuel label", "Fuel", kStyleEtched);
+	fFuelLabel->SetExplicitMinSize(BSize(Px(60), B_SIZE_UNSET));
+	fFuelLabel->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	fFuel = new LedBarView("fuel", 14, 100, 18);
+	fHull = new DialView("hull", "Hull", 76);
+	fLocation = new Label("location", "", kStyleLcd, true);
+	fLocation->SetExplicitMinSize(BSize(Px(60), B_SIZE_UNSET));
+	fLocation->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	LcdView* lcd = new LcdView("location lcd");
+	lcd->SetExplicitMinSize(BSize(Px(120), Px(34)));
+	lcd->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, Px(34)));
+	BLayoutBuilder::Group<>(lcd, B_HORIZONTAL)
+		.SetInsets(Px(10), 0, Px(10), 0)
+		.Add(fLocation);
+
+	Label* locationLabel = new Label("label", "Location", kStyleEtched);
+	locationLabel->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	float labelGap = Px(3);
+	BLayoutBuilder::Group<>(this, B_HORIZONTAL, Px(12))
+		.SetInsets(Px(20), Px(9), Px(20), Px(12))
+		.AddGroup(B_VERTICAL, labelGap, 0.01f)
+			.Add(new Label("label", "Commander", kStyleEtched))
+			.Add(fName)
+		.End()
+		.AddGroup(B_VERTICAL, labelGap, 0.01f)
+			.Add(new Label("label", "Day", kStyleEtched))
+			.Add(fDay)
+		.End()
+		.AddGroup(B_VERTICAL, labelGap, 0.01f)
+			.Add(new Label("label", "Credits", kStyleEtched))
+			.Add(fCredits)
+		.End()
+		.AddGroup(B_VERTICAL, labelGap, 0.01f)
+			.Add(new Label("label", "Debt", kStyleEtched))
+			.Add(fDebt)
+		.End()
+		.AddGroup(B_VERTICAL, labelGap, 0.01f)
+			.Add(fFuelLabel)
+			.Add(fFuel)
+		.End()
+		.Add(fHull, 0.01f)
+		.AddGroup(B_VERTICAL, labelGap, 100)
+			.Add(locationLabel)
+			.Add(lcd)
+		.End();
+}
+
+
+void
+StatusStrip::UpdateFromGame()
+{
+	fName->SetText(NameCommander);
+	fDay->SetValue(Days);
+	fCredits->SetValue(Credits);
+	fDebt->SetValue(Debt);
+	int tanks = GetFuelTanks();
+	int fuel = GetFuel();
+	fFuelLabel->SetText(("Fuel: " + std::to_string(fuel) + " parsecs").c_str());
+	fFuel->SetLevel(tanks, std::min(fuel, tanks));
+	int hull = GetHullStrength() > 0 ? Ship.Hull * 100 / GetHullStrength() : 0;
+	fHull->SetValue(hull / 100.0f, (std::to_string(hull) + "%").c_str());
+	std::string where = CurForm == EncounterForm
+		? std::string("On the way to ") + SolarSystemName[SolarSystem[WarpSystem].NameIndex]
+		: std::string("Docked at ") + SolarSystemName[CURSYSTEM.NameIndex];
+	fLocation->SetText(where.c_str());
+}
+
+
 MainWindow::MainWindow(BRect frame)
 	:
 	BWindow(frame, "Space Trader", B_TITLED_WINDOW,
 		B_ASYNCHRONOUS_CONTROLS | B_AUTO_UPDATE_SIZE_LIMITS | B_QUIT_ON_WINDOW_CLOSE),
 	fEncounter(NULL)
 {
+	using namespace Skin;
 	_BuildMenu();
 
 	fChart = new ChartView();
 	fTarget = new TargetView();
-	fTabs = new BTabView("tabs", B_WIDTH_FROM_LABEL);
+	fTabs = new SelectorView("tabs");
 	fPanels[kTabSystem] = CreateSystemPanel();
 	fPanels[kTabMarket] = CreateMarketPanel();
 	fPanels[kTabShipyard] = CreateShipyardPanel();
 	fPanels[kTabBank] = CreateBankPanel();
 	fPanels[kTabCommander] = CreateCommanderPanel();
+	const char* names[] = { "System", "Market", "Shipyard", "Bank", "Commander" };
 	for (int i = 0; i < kTabCount; i++)
-		fTabs->AddTab(fPanels[i]);
-	// The pages and the status line take any width: the window can be
-	// resized, and doesn't narrow itself when a page with shorter text comes up
-	fTabs->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
-	fStatus = new BStringView("status", "");
-	fStatus->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+		fTabs->AddTab(names[i], fPanels[i]);
+	fStatus = new StatusStrip();
 
-	BView* game = new BView("game", 0);
-	BLayoutBuilder::Group<>(game, B_VERTICAL, 0)
-		.AddGroup(B_HORIZONTAL, B_USE_DEFAULT_SPACING)
-			.SetInsets(B_USE_WINDOW_INSETS, B_USE_WINDOW_INSETS, B_USE_WINDOW_INSETS, 0)
-			.AddGroup(B_VERTICAL, B_USE_DEFAULT_SPACING, 5)
-				.Add(fChart, 3)
-				.Add(fTarget)
+	ConsoleView* game = new ConsoleView("game");
+	float gap = Px(10);
+	BLayoutBuilder::Group<>(game, B_VERTICAL, gap)
+		.SetInsets(gap)
+		.AddGroup(B_HORIZONTAL, gap, 1)
+			.AddGroup(B_VERTICAL, gap, 0.8f)
+				.Add(fChart, 1)
+				.Add(fTarget, 0)
 			.End()
-			.Add(fTabs, 4)
+			.AddGroup(B_VERTICAL, Px(8), 1)
+				.Add(fTabs)
+				.Add(fTabs->Pages(), 1)
+			.End()
 		.End()
-		.AddGroup(B_VERTICAL, 0)
-			.SetInsets(B_USE_WINDOW_INSETS, B_USE_HALF_ITEM_SPACING, B_USE_WINDOW_INSETS,
-				B_USE_HALF_ITEM_SPACING)
-			.Add(fStatus)
-		.End();
+		.Add(fStatus);
+	// What the pages show doesn't push the window wider or taller: the
+	// layout's minimum is fixed here, and the size the user picks wins
+	BSize min = game->GetLayout()->MinSize();
+	game->SetExplicitMinSize(BSize(std::max(min.width, Px(960)), std::max(min.height, Px(640))));
 
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 		.Add(KeyMenuBar())
@@ -140,21 +237,9 @@ MainWindow::UpdateFromGame()
 void
 MainWindow::_UpdateStatus()
 {
-	if (NameCommander[0] == '\0' || CurForm == MainForm) {
-		fStatus->SetText("");
+	if (NameCommander[0] == '\0' || CurForm == MainForm)
 		return;
-	}
-	std::string status = std::string("Commander ") + NameCommander + "  ·  Day "
-		+ std::to_string(Days) + "  ·  " + std::to_string(Credits) + " credits";
-	if (Debt > 0)
-		status += "  ·  debt " + std::to_string(Debt);
-	status += "  ·  fuel " + std::to_string(GetFuel()) + " parsecs  ·  hull "
-		+ std::to_string(GetHullStrength() > 0 ? Ship.Hull * 100 / GetHullStrength() : 0) + "%";
-	if (CurForm == EncounterForm)
-		status += std::string("  ·  on the way to ") + SolarSystemName[SolarSystem[WarpSystem].NameIndex];
-	else
-		status += std::string("  ·  docked at ") + SolarSystemName[CURSYSTEM.NameIndex];
-	fStatus->SetText(status.c_str());
+	fStatus->UpdateFromGame();
 }
 
 

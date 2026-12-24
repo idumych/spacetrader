@@ -1,39 +1,51 @@
-// The Plunder screen: taking the cargo of a ship the commander beat
-#include <Button.h>
+// The Plunder screen: taking the cargo of a ship the commander beat, on the
+// console's glass
 #include <GridLayout.h>
 #include <LayoutBuilder.h>
-#include <StringView.h>
 #include <Window.h>
 
+#include <math.h>
+
+#include <algorithm>
 #include <string>
 
 #include "Hooks.h"
 #include "Messages.h"
 #include "Screens.h"
+#include "Skin.h"
 #include "Game.h"
+
+using namespace Skin;
 
 namespace {
 
 enum Action { kSteal, kStealAll, kDump, kDone };
 
 
-BStringView*
-Cell(const char* text = "", bool right = true)
+// A table cell, at least as wide as `widest`
+Label*
+Cell(const char* widest, bool right = true, Style style = kStyleWhite)
 {
-	BStringView* view = new BStringView("cell", text);
+	Label* view = new Label("cell", "", style, true);
 	view->SetAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT);
 	view->SetExplicitAlignment(BAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT,
 		B_ALIGN_VERTICAL_CENTER));
+	BFont font;
+	view->GetFont(&font);
+	view->SetExplicitMinSize(BSize(ceilf(font.StringWidth(widest)), B_SIZE_UNSET));
+	view->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 	return view;
 }
 
 
-BStringView*
+Label*
 Heading(const char* text, bool right = true)
 {
-	BStringView* view = Cell(text, right);
-	BFont bold(be_bold_font);
-	view->SetFont(&bold);
+	Label* view = new Label("heading", text, kStyleHeading);
+	view->SetAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT);
+	view->SetExplicitAlignment(BAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT,
+		B_ALIGN_BOTTOM));
+	view->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 	return view;
 }
 
@@ -46,15 +58,19 @@ public:
 	virtual	void		MessageReceived(BMessage* message);
 
 private:
-			BButton*	_Button(const char* label, Action action, int item = 0);
+			Key*		_Button(const char* label, Action action, int item = 0,
+							KeyColor color = kKeyPlain);
 			bool		_Act(Action action, int item);
 
 			int			fNarcotics;
-			BStringView*	fVictim[MAXTRADEITEM];
-			BStringView*	fCargo[MAXTRADEITEM];
-			BButton*	fSteal[MAXTRADEITEM];
-			BButton*	fStealAll[MAXTRADEITEM];
-			BStringView*	fBays;
+			TableView*	fTable;
+			Label*		fName[MAXTRADEITEM];
+			Label*		fVictim[MAXTRADEITEM];
+			Label*		fCargo[MAXTRADEITEM];
+			Key*		fSteal[MAXTRADEITEM];
+			Key*		fStealAll[MAXTRADEITEM];
+			Label*		fBays;
+			LedBarView*	fBayBar;
 };
 
 
@@ -64,36 +80,57 @@ PlunderWindow::PlunderWindow(BWindow* parent)
 		B_NORMAL_WINDOW_FEEL, B_NOT_CLOSABLE | B_NOT_RESIZABLE | B_NOT_ZOOMABLE
 			| B_NOT_MINIMIZABLE | B_AUTO_UPDATE_SIZE_LIMITS)
 {
-	fBays = Cell("", false);
-	BButton* done = _Button("Done", kDone);
+	fBays = new Label("bays", "", kStyleEngraved);
+	fBays->SetExplicitMinSize(BSize(Px(100), B_SIZE_UNSET));
+	fBayBar = new LedBarView("bay bar", 15, 210, 16);
+	Key* done = _Button("Done", kDone);
 
+	// What the opponent carries gets a cyan wash
+	fTable = new TableView("table", Rgba(79, 220, 255), 26, 6);
 	BGridLayout* grid;
-	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.AddGrid(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
-			.GetLayout(&grid)
-			.Add(Heading("Goods", false), 0, 0)
-			.Add(Heading("Victim has"), 1, 0)
-			.Add(Heading("In hold"), 4, 0)
-		.End()
-		.AddGroup(B_HORIZONTAL)
-			.Add(fBays)
-			.AddGlue()
-			.Add(_Button("Jettison cargo" B_UTF8_ELLIPSIS, kDump))
-			.Add(done)
-		.End();
+	BLayoutBuilder::Grid<>(fTable, Px(8), Px(7))
+		.GetLayout(&grid)
+		.SetInsets(Px(10), Px(10), Px(12), Px(10))
+		.Add(Heading("Goods", false), 0, 0)
+		.Add(Heading("Victim has"), 1, 0)
+		.Add(Heading("In hold"), 4, 0);
 
 	for (int i = 0; i < MAXTRADEITEM; i++) {
-		fVictim[i] = Cell();
-		fCargo[i] = Cell();
-		fSteal[i] = _Button("Steal" B_UTF8_ELLIPSIS, kSteal, i);
-		fStealAll[i] = _Button("All", kStealAll, i);
-		grid->AddView(Cell(Tradeitem[i].Name, false), 0, i + 1);
-		grid->AddView(fVictim[i], 1, i + 1);
-		grid->AddView(fSteal[i], 2, i + 1);
-		grid->AddView(fStealAll[i], 3, i + 1);
-		grid->AddView(fCargo[i], 4, i + 1);
+		int row = i + 1;
+		fName[i] = Cell("Narcotics", false, kStyleText);
+		fName[i]->SetText(Tradeitem[i].Name);
+		fVictim[i] = Cell("888");
+		fCargo[i] = Cell("888");
+		fSteal[i] = _Button("Steal" B_UTF8_ELLIPSIS, kSteal, i, kKeyGreen);
+		fStealAll[i] = _Button("All", kStealAll, i, kKeyGreen);
+		grid->AddView(fName[i], 0, row);
+		grid->AddView(fVictim[i], 1, row);
+		grid->AddView(fSteal[i], 2, row);
+		grid->AddView(fStealAll[i], 3, row);
+		grid->AddView(fCargo[i], 4, row);
+		fTable->SetRow(i, fName[i]);
 	}
+	grid->SetColumnWeight(0, 1.2f);
+
+	ModuleView* module = new ModuleView("plunder");
+	BLayoutBuilder::Group<>(module, B_VERTICAL, Px(10))
+		.SetInsets(Px(14), Px(16), Px(14), Px(16))
+		.Add(fTable)
+		.AddGroup(B_HORIZONTAL, Px(12))
+			.AddGroup(B_VERTICAL, Px(4), 0)
+				.Add(fBays)
+				.Add(fBayBar)
+			.End()
+			.AddGlue()
+			.Add(_Button("Jettison cargo" B_UTF8_ELLIPSIS, kDump, 0, kKeyRed))
+			.Add(done)
+		.End();
+	ConsoleView* console = new ConsoleView("console");
+	BLayoutBuilder::Group<>(console, B_VERTICAL, 0)
+		.SetInsets(Px(10))
+		.Add(module);
+	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
+		.Add(console);
 	SetDefaultButton(done);
 
 	{
@@ -113,13 +150,25 @@ PlunderWindow::PlunderWindow(BWindow* parent)
 }
 
 
-BButton*
-PlunderWindow::_Button(const char* label, Action action, int item)
+Key*
+PlunderWindow::_Button(const char* label, Action action, int item, KeyColor color)
 {
 	BMessage* message = new BMessage(kMsgPanelButton);
 	message->AddInt32("action", action);
 	message->AddInt32("item", item);
-	return new BButton(label, message);
+	Key* key = new Key(label, message, color);
+	if (action == kSteal || action == kStealAll) {
+		// The table's keys, the size of the market's
+		BFont font(be_bold_font);
+		font.SetSize(be_plain_font->Size() * 11.5f / 12);
+		key->SetFont(&font);
+		key->SetExplicitMinSize(BSize(B_SIZE_UNSET, ceilf(Px(26))));
+	} else {
+		// No narrower than the mockup's keys
+		key->SetExplicitMinSize(BSize(std::max(ceilf(Px(96)),
+			key->PreferredSize().width), ceilf(Px(28))));
+	}
+	return key;
 }
 
 
@@ -128,13 +177,21 @@ void
 PlunderWindow::UpdateFromGame()
 {
 	for (int i = 0; i < MAXTRADEITEM; i++) {
+		bool loot = Opponent.Cargo[i] > 0;
+		bool held = Ship.Cargo[i] > 0;
 		fVictim[i]->SetText(std::to_string(Opponent.Cargo[i]).c_str());
+		fVictim[i]->SetStyle(loot ? kStyleCyan : kStyleDim);
 		fCargo[i]->SetText(std::to_string(Ship.Cargo[i]).c_str());
-		fSteal[i]->SetEnabled(Opponent.Cargo[i] > 0);
-		fStealAll[i]->SetEnabled(Opponent.Cargo[i] > 0);
+		fCargo[i]->SetStyle(held ? kStyleAmber : kStyleWhite);
+		fName[i]->SetStyle(loot ? kStyleWhite : kStyleText);
+		fSteal[i]->SetEnabled(loot);
+		fStealAll[i]->SetEnabled(loot);
+		fTable->SetHighlight(i, loot);
 	}
+	int bays = TotalCargoBays();
 	fBays->SetText(("Cargo bays: " + std::to_string(FilledCargoBays()) + "/"
-		+ std::to_string(TotalCargoBays())).c_str());
+		+ std::to_string(bays)).c_str());
+	fBayBar->SetLevel(bays, std::min(FilledCargoBays(), bays), &kAmber);
 }
 
 

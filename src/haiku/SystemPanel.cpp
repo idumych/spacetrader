@@ -1,11 +1,8 @@
 // The System tab: the original's System Information screen with its News
 // and Special buttons, and the Personnel Roster (hiring and firing
 // mercenaries) below it instead of on a screen of its own
-#include <Button.h>
 #include <GridLayout.h>
 #include <LayoutBuilder.h>
-#include <SeparatorView.h>
-#include <StringView.h>
 #include <Window.h>
 
 #include <string>
@@ -14,7 +11,10 @@
 #include "Messages.h"
 #include "OffscreenForm.h"
 #include "Panel.h"
+#include "Skin.h"
 #include "Game.h"
+
+using namespace Skin;
 
 namespace {
 
@@ -23,24 +23,35 @@ enum Action { kNews, kSpecial, kFire0, kFire1, kHire };
 // The rows of the crew table: two quarters, and who's for hire
 enum { kCrewRows = 3, kHireRow = 2 };
 
-BStringView*
-Cell(const char* text = "", bool right = false)
+Label*
+Cell(const char* text = "", bool right = false, Style style = kStyleWhite, bool bold = false)
 {
-	BStringView* view = new BStringView("cell", text);
+	Label* view = new Label("cell", text, style, bold);
 	view->SetAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT);
 	view->SetExplicitAlignment(BAlignment(right ? B_ALIGN_RIGHT : B_ALIGN_LEFT,
 		B_ALIGN_VERTICAL_CENTER));
+	view->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 	return view;
 }
 
 
-BStringView*
+// A cell at least as wide as `widest`, so a new mercenary doesn't change
+// the table's width
+Label*
+FixedCell(const char* widest, bool right = true, Style style = kStyleWhite, bool bold = true)
+{
+	Label* view = Cell("", right, style, bold);
+	BFont font;
+	view->GetFont(&font);
+	view->SetExplicitMinSize(BSize(ceilf(font.StringWidth(widest)), B_SIZE_UNSET));
+	return view;
+}
+
+
+Label*
 Heading(const char* text, bool right = false)
 {
-	BStringView* view = Cell(text, right);
-	BFont bold(be_bold_font);
-	view->SetFont(&bold);
-	return view;
+	return Cell(text, right, kStyleHeading);
 }
 
 
@@ -65,7 +76,7 @@ public:
 	virtual	void		ShowSubScreen(int formId);
 
 private:
-			BButton*	_Button(const char* label, Action action);
+			Key*		_Key(const char* label, Action action, KeyColor color);
 			void		_Act(Action action);
 			void		_Opened();
 			void		_ShowFacts();
@@ -73,24 +84,24 @@ private:
 			void		_ShowMercenary(int row, int index);
 			void		_ShowNobody(int row, const char* text);
 
-			BStringView*	fName;
-			BStringView*	fSize;
-			BStringView*	fTechLevel;
-			BStringView*	fGovernment;
-			BStringView*	fResources;
-			BStringView*	fPolice;
-			BStringView*	fPirates;
-			BStringView*	fStatus;
-			BButton*	fNews;
-			BButton*	fSpecial;
+			Label*		fName;
+			Label*		fSize;
+			Label*		fTechLevel;
+			Label*		fGovernment;
+			Label*		fResources;
+			Label*		fPolice;
+			Label*		fPirates;
+			Label*		fStatus;
+			Key*		fNews;
+			Key*		fSpecial;
 
-			BStringView*	fCrewName[kCrewRows];
-			BStringView*	fPilot[kCrewRows];
-			BStringView*	fFighter[kCrewRows];
-			BStringView*	fTrader[kCrewRows];
-			BStringView*	fEngineer[kCrewRows];
-			BStringView*	fPay[kCrewRows];
-			BButton*	fCrewButton[kCrewRows];
+			Label*		fCrewName[kCrewRows];
+			Label*		fPilot[kCrewRows];
+			Label*		fFighter[kCrewRows];
+			Label*		fTrader[kCrewRows];
+			Label*		fEngineer[kCrewRows];
+			Label*		fPay[kCrewRows];
+			Key*		fCrewButton[kCrewRows];
 };
 
 
@@ -98,68 +109,79 @@ SystemPanel::SystemPanel()
 	:
 	Panel("System")
 {
-	fName = Heading("");
+	fName = Cell("", false, kStyleLcd, true);
 	BFont big(be_bold_font);
 	big.SetSize(be_bold_font->Size() * 1.4f);
 	fName->SetFont(&big);
-	fSize = Cell();
-	fTechLevel = Cell();
-	fGovernment = Cell();
-	fResources = Cell();
-	fPolice = Cell();
-	fPirates = Cell();
-	fStatus = Cell();
-	fNews = _Button("Newspaper", kNews);
-	fSpecial = _Button("Special event", kSpecial);
+	fName->SetExplicitMinSize(BSize(Px(60), B_SIZE_UNSET));
+	Label** facts[] = { &fSize, &fTechLevel, &fGovernment, &fResources, &fPolice, &fPirates };
+	for (Label** fact : facts) {
+		*fact = Cell("", false, kStyleLcd, true);
+		(*fact)->SetExplicitMinSize(BSize(Px(40), B_SIZE_UNSET));
+	}
+	fStatus = Cell("", false, kStyleLcd);
+	fStatus->SetExplicitMinSize(BSize(Px(60), B_SIZE_UNSET));
+	fNews = _Key("Newspaper", kNews, kKeyBlue);
+	fSpecial = _Key("Special event", kSpecial, kKeyAmber);
 
-	BGridLayout* crew;
-	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
+	LcdView* lcd = new LcdView("facts");
+	BLayoutBuilder::Group<>(lcd, B_VERTICAL, Px(6))
+		.SetInsets(Px(14), Px(10), Px(14), Px(12))
 		.Add(fName)
-		.AddGrid(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
-			.Add(Cell("Size:"), 0, 0)
+		.AddGrid(Px(10), Px(3))
+			.Add(Cell("Size:", false, kStyleLcd), 0, 0)
 			.Add(fSize, 1, 0)
-			.Add(Cell("Tech level:"), 0, 1)
+			.Add(Cell("Tech level:", false, kStyleLcd), 0, 1)
 			.Add(fTechLevel, 1, 1)
-			.Add(Cell("Government:"), 0, 2)
+			.Add(Cell("Government:", false, kStyleLcd), 0, 2)
 			.Add(fGovernment, 1, 2)
-			.Add(Cell("Resources:"), 0, 3)
-			.Add(fResources, 1, 3)
-			.Add(Cell("Police:"), 0, 4)
-			.Add(fPolice, 1, 4)
-			.Add(Cell("Pirates:"), 0, 5)
-			.Add(fPirates, 1, 5)
+			.Add(Cell("Resources:", false, kStyleLcd), 2, 0)
+			.Add(fResources, 3, 0)
+			.Add(Cell("Police:", false, kStyleLcd), 2, 1)
+			.Add(fPolice, 3, 1)
+			.Add(Cell("Pirates:", false, kStyleLcd), 2, 2)
+			.Add(fPirates, 3, 2)
 			.SetColumnWeight(1, 1)
+			.SetColumnWeight(3, 1)
 		.End()
-		.Add(fStatus)
-		.AddGroup(B_HORIZONTAL)
+		.AddStrut(Px(2))
+		.Add(fStatus);
+
+	GlassView* table = new GlassView("crew");
+	BGridLayout* crew;
+	BLayoutBuilder::Grid<>(table, Px(8), Px(5))
+		.GetLayout(&crew)
+		.SetInsets(Px(10), Px(10), Px(10), Px(10))
+		.Add(Heading("Crew"), 0, 0)
+		.Add(Heading("Pilot", true), 1, 0)
+		.Add(Heading("Fighter", true), 2, 0)
+		.Add(Heading("Trader", true), 3, 0)
+		.Add(Heading("Engineer", true), 4, 0)
+		.Add(Heading("Daily pay", true), 5, 0)
+		.Add(Cell("For hire", false, kStyleAmber, true), 0, 3, 7);
+	crew->SetColumnWeight(0, 1);
+
+	BLayoutBuilder::Group<>(this, B_VERTICAL, Px(12))
+		.SetInsets(Px(16), Px(18), Px(16), Px(18))
+		.Add(lcd)
+		.AddGroup(B_HORIZONTAL, Px(8))
 			.Add(fNews)
 			.Add(fSpecial)
 			.AddGlue()
 		.End()
-		.Add(new BSeparatorView(B_HORIZONTAL))
-		.AddGrid(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
-			.GetLayout(&crew)
-			.Add(Heading("Crew"), 0, 0)
-			.Add(Heading("Pilot", true), 1, 0)
-			.Add(Heading("Fighter", true), 2, 0)
-			.Add(Heading("Trader", true), 3, 0)
-			.Add(Heading("Engineer", true), 4, 0)
-			.Add(Heading("Daily pay", true), 5, 0)
-			.Add(Heading("For hire"), 0, 3)
-		.End()
+		.Add(table)
 		.AddGlue();
 
 	for (int row = 0; row < kCrewRows; row++) {
 		int gridRow = row == kHireRow ? 4 : row + 1;
-		fCrewName[row] = Cell();
-		fPilot[row] = Cell("", true);
-		fFighter[row] = Cell("", true);
-		fTrader[row] = Cell("", true);
-		fEngineer[row] = Cell("", true);
-		fPay[row] = Cell("", true);
-		fCrewButton[row] = row == kHireRow ? _Button("Hire", kHire)
-			: _Button("Fire", row == 0 ? kFire0 : kFire1);
+		fCrewName[row] = FixedCell("No quarters available", false, kStyleText);
+		fPilot[row] = FixedCell("88");
+		fFighter[row] = FixedCell("88");
+		fTrader[row] = FixedCell("88");
+		fEngineer[row] = FixedCell("88");
+		fPay[row] = FixedCell("888 cr.", true, kStyleAmber);
+		fCrewButton[row] = row == kHireRow ? _Key("Hire", kHire, kKeyGreen)
+			: _Key("Fire", row == 0 ? kFire0 : kFire1, kKeyRed);
 		crew->AddView(fCrewName[row], 0, gridRow);
 		crew->AddView(fPilot[row], 1, gridRow);
 		crew->AddView(fFighter[row], 2, gridRow);
@@ -167,22 +189,31 @@ SystemPanel::SystemPanel()
 		crew->AddView(fEngineer[row], 4, gridRow);
 		crew->AddView(fPay[row], 5, gridRow);
 		crew->AddView(fCrewButton[row], 6, gridRow);
+		// Rows keep their height when their key is hidden
+		crew->SetMinRowHeight(gridRow, fCrewButton[row]->PreferredSize().height);
 	}
 }
 
 
-BButton*
-SystemPanel::_Button(const char* label, Action action)
+Key*
+SystemPanel::_Key(const char* label, Action action, KeyColor color)
 {
 	BMessage* message = new BMessage(kMsgPanelButton);
 	message->AddInt32("action", action);
-	return new BButton(label, message);
+	Key* key = new Key(label, message, color);
+	if (action == kHire || action == kFire0 || action == kFire1) {
+		BFont font(be_bold_font);
+		font.SetSize(be_plain_font->Size() * 11.5f / 12);
+		key->SetFont(&font);
+	}
+	return key;
 }
 
 
 void
 SystemPanel::AttachedToWindow()
 {
+	Panel::AttachedToWindow();
 	fNews->SetTarget(this);
 	fSpecial->SetTarget(this);
 	for (int row = 0; row < kCrewRows; row++)
@@ -402,6 +433,7 @@ SystemPanel::_ShowMercenary(int row, int index)
 	fTrader[row]->SetText(std::to_string(mercenary.Trader).c_str());
 	fEngineer[row]->SetText(std::to_string(mercenary.Engineer).c_str());
 	fPay[row]->SetText((std::to_string(MERCENARYHIREPRICE(index)) + " cr.").c_str());
+	fCrewName[row]->SetStyle(kStyleWhite);
 	SetVisible(fCrewButton[row], true);
 }
 
@@ -410,6 +442,7 @@ void
 SystemPanel::_ShowNobody(int row, const char* text)
 {
 	fCrewName[row]->SetText(text);
+	fCrewName[row]->SetStyle(kStyleDim);
 	fPilot[row]->SetText("");
 	fFighter[row]->SetText("");
 	fTrader[row]->SetText("");
