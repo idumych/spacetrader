@@ -1,42 +1,39 @@
 // The end of a game: the original's Destroyed, Retire and Utopia screens.
 // The Palm showed a picture until the player tapped; this window says what
 // happened, and Continue goes on to the final score as the tap did.
-#include <Button.h>
 #include <LayoutBuilder.h>
-#include <StringView.h>
 #include <Window.h>
+
+#include <math.h>
 
 #include <algorithm>
 
 #include "Hooks.h"
 #include "Screens.h"
 #include "ShipArt.h"
+#include "Skin.h"
 #include "Game.h"
+
+using namespace Skin;
 
 namespace {
 
 const uint32 kMsgContinue = 'cont';
 
-// The commander's ship: in pieces, or at rest
-class EndPicture : public BView {
+// The commander's ship as a hologram: in pieces, or at rest
+class EndPicture : public HologramView {
 public:
 	EndPicture(int shipType, bool destroyed)
 		:
-		BView("picture", B_WILL_DRAW | B_FULL_UPDATE_ON_RESIZE),
+		HologramView("picture"),
 		fShipType(shipType),
 		fDestroyed(destroyed)
 	{
-		SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
-		SetExplicitMinSize(BSize(240, 144));
+		SetExplicitMinSize(BSize(Px(300), Px(170)));
 	}
 
-	virtual void Draw(BRect updateRect)
+	virtual void DrawContent(BRect frame)
 	{
-		BRect bounds = Bounds();
-		float width = std::min(bounds.Width(), bounds.Height() / 0.6f);
-		BRect frame(0, 0, width, width * 0.6f);
-		frame.OffsetTo(bounds.left + (bounds.Width() - width) / 2,
-			bounds.top + (bounds.Height() - frame.Height()) / 2);
 		DrawShip(this, frame, fShipType, kShipCommander, false, fDestroyed ? 1.0f : 0.0f);
 	}
 
@@ -69,35 +66,44 @@ GameOverWindow::GameOverWindow(BWindow* parent, int formId, int shipType)
 	// The three wrappers of RetireDestroyedUtopiaFormHandleEvent
 	const char* heading;
 	const char* line;
+	Style style;
 	switch (formId) {
 		case UtopiaForm:
 			fEndStatus = MOON;
 			heading = "Utopia";
+			style = kStyleGreen;
 			line = "You retire to your moon, to a life of luxury.";
 			break;
 		case DestroyedForm:
 			fEndStatus = KILLED;
 			heading = "Destroyed";
+			style = kStyleRed;
 			line = "Your ship has been destroyed, and you with it.";
 			break;
 		default:
 			fEndStatus = RETIRED;
 			heading = "Retired";
+			style = kStyleAmber;
 			line = "You sell your ship and settle down for the rest of your days.";
 			break;
 	}
 
-	BStringView* title = new BStringView("heading", heading);
+	Label* title = new Label("heading", heading, style, true);
 	BFont big(be_bold_font);
-	big.SetSize(be_bold_font->Size() * 1.8f);
+	big.SetSize(be_plain_font->Size() * 22 / 12);
 	title->SetFont(&big);
-	title->SetExplicitAlignment(BAlignment(B_ALIGN_CENTER, B_ALIGN_VERTICAL_CENTER));
-	BStringView* text = new BStringView("text", line);
-	text->SetExplicitAlignment(BAlignment(B_ALIGN_CENTER, B_ALIGN_VERTICAL_CENTER));
-	BButton* next = new BButton("Continue", new BMessage(kMsgContinue));
+	title->SetAlignment(B_ALIGN_CENTER);
+	title->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	Label* text = new Label("text", line, kStyleText);
+	text->SetAlignment(B_ALIGN_CENTER);
+	text->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	Key* next = new Key("Continue", new BMessage(kMsgContinue), kKeyGreen);
+	next->SetExplicitMinSize(BSize(std::max(ceilf(Px(96)), next->PreferredSize().width),
+		ceilf(Px(28))));
 
-	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
+	ModuleView* module = new ModuleView("module");
+	BLayoutBuilder::Group<>(module, B_VERTICAL, Px(10))
+		.SetInsets(Px(18), Px(18), Px(18), Px(16))
 		.Add(new EndPicture(shipType, formId == DestroyedForm))
 		.Add(title)
 		.Add(text)
@@ -105,6 +111,12 @@ GameOverWindow::GameOverWindow(BWindow* parent, int formId, int shipType)
 			.AddGlue()
 			.Add(next)
 		.End();
+	ConsoleView* console = new ConsoleView("console");
+	BLayoutBuilder::Group<>(console, B_VERTICAL, 0)
+		.SetInsets(Px(10))
+		.Add(module);
+	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
+		.Add(console);
 	SetDefaultButton(next);
 
 	ResizeToPreferred();

@@ -1,16 +1,20 @@
 // A special event: the original's Special Event screen, the system's offer
 // or message with Yes and No, or OK
-#include <Button.h>
 #include <LayoutBuilder.h>
-#include <TextView.h>
 #include <Window.h>
 
+#include <math.h>
+
+#include <algorithm>
 #include <string>
 
 #include "FormDialog.h"
 #include "Hooks.h"
 #include "Screens.h"
+#include "Skin.h"
 #include "Game.h"
+
+using namespace Skin;
 
 namespace {
 
@@ -31,12 +35,15 @@ private:
 };
 
 
-BButton*
-AnswerButton(const char* label, int id)
+Key*
+AnswerButton(const char* label, int id, KeyColor color)
 {
 	BMessage* message = new BMessage(kMsgAnswer);
 	message->AddInt32("id", id);
-	return new BButton(label, message);
+	Key* key = new Key(label, message, color);
+	key->SetExplicitMinSize(BSize(std::max(ceilf(Px(96)), key->PreferredSize().width),
+		ceilf(Px(28))));
+	return key;
 }
 
 
@@ -49,33 +56,45 @@ SpecialEventWindow::SpecialEventWindow(BWindow* parent, const char* title, const
 			| B_CLOSE_ON_ESCAPE),
 	fDismissButton(justAMessage ? SpecialEventOKButton : SpecialEventNoButton)
 {
-	BTextView* page = new BTextView("text");
+	// The message on the console's LCD, the event's name over it
+	Label* heading = new Label("title", title, kStyleLcd, true);
+	BFont big(be_bold_font);
+	big.SetSize(be_plain_font->Size() * 14 / 12);
+	heading->SetFont(&big);
+	heading->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	TextBlock* page = new TextBlock("text", be_plain_font->StringWidth("m") * 34, kStyleLcd);
 	page->SetText(text);
-	page->MakeEditable(false);
-	page->MakeSelectable(false);
-	page->SetWordWrap(true);
-	page->SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
-	page->SetLowUIColor(B_PANEL_BACKGROUND_COLOR);
-	page->SetHighUIColor(B_PANEL_TEXT_COLOR);
-	page->SetExplicitMinSize(BSize(be_plain_font->StringWidth("m") * 34, B_SIZE_UNSET));
+	LcdView* lcd = new LcdView("lcd");
+	BLayoutBuilder::Group<>(lcd, B_VERTICAL, Px(8))
+		.SetInsets(Px(16), Px(12), Px(16), Px(12))
+		.Add(heading)
+		.Add(page)
+		.AddGlue();
 
 	BGroupLayout* buttons;
-	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.Add(page)
-		.AddGroup(B_HORIZONTAL)
+	ModuleView* module = new ModuleView("module");
+	BLayoutBuilder::Group<>(module, B_VERTICAL, Px(14))
+		.SetInsets(Px(18), Px(18), Px(18), Px(16))
+		.Add(lcd)
+		.AddGroup(B_HORIZONTAL, Px(10))
 			.GetLayout(&buttons)
 			.AddGlue()
 		.End();
+	ConsoleView* console = new ConsoleView("console");
+	BLayoutBuilder::Group<>(console, B_VERTICAL, 0)
+		.SetInsets(Px(10))
+		.Add(module);
+	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
+		.Add(console);
 
-	BButton* defaultButton;
+	Key* defaultButton;
 	if (justAMessage) {
-		defaultButton = AnswerButton("OK", SpecialEventOKButton);
+		defaultButton = AnswerButton("OK", SpecialEventOKButton, kKeyGreen);
 		buttons->AddView(defaultButton);
 	} else {
 		// No is the Palm form's default, but Yes is what the player came for
-		buttons->AddView(AnswerButton("No", SpecialEventNoButton));
-		defaultButton = AnswerButton("Yes", SpecialEventYesButton);
+		buttons->AddView(AnswerButton("No", SpecialEventNoButton, kKeyPlain));
+		defaultButton = AnswerButton("Yes", SpecialEventYesButton, kKeyGreen);
 		buttons->AddView(defaultButton);
 	}
 	SetDefaultButton(defaultButton);
