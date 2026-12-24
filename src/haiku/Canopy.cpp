@@ -242,8 +242,8 @@ DrawSpace(BView* view, BRect glass, uint32 seed, bool planet)
 
 	// A planet low in the corner, lit from the top right, with its haze
 	if (planet) {
-		BPoint center(glass.left - w * 0.046f, glass.top + h * 1.32f);
-		float pr = h * 0.76f;
+		float pr = std::min(h * 0.76f, w * 0.29f);
+		BPoint center(glass.left - pr * 0.16f, glass.bottom + pr * 0.42f);
 		Glow(view, center, pr * 1.06f, Rgba(255, 170, 90, 0), 0.93f, 0.55f);
 		BGradientRadialFocus sphere(center, pr * 1.5f,
 			center + BPoint(pr * 0.24f, -pr * 0.40f));
