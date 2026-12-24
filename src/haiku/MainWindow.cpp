@@ -50,7 +50,7 @@ StatusStrip::StatusStrip()
 	fFuelLabel = new Label("fuel label", "Fuel", kStyleEtched);
 	fFuelLabel->SetExplicitMinSize(BSize(Px(60), B_SIZE_UNSET));
 	fFuelLabel->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
-	fFuel = new LedBarView("fuel", 14, 112, 18);
+	fFuel = new LedBarView("fuel", 14, 100, 18);
 	fHull = new DialView("hull", "Hull", 76);
 	fLocation = new Label("location", "", kStyleLcd, true);
 	fLocation->SetExplicitMinSize(BSize(Px(60), B_SIZE_UNSET));
@@ -62,32 +62,34 @@ StatusStrip::StatusStrip()
 		.SetInsets(Px(10), 0, Px(10), 0)
 		.Add(fLocation);
 
+	Label* locationLabel = new Label("label", "Location", kStyleEtched);
+	locationLabel->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 	float labelGap = Px(3);
-	BLayoutBuilder::Group<>(this, B_HORIZONTAL, Px(16))
-		.SetInsets(Px(22), Px(9), Px(22), Px(12))
-		.AddGroup(B_VERTICAL, labelGap, 0)
+	BLayoutBuilder::Group<>(this, B_HORIZONTAL, Px(12))
+		.SetInsets(Px(20), Px(9), Px(20), Px(12))
+		.AddGroup(B_VERTICAL, labelGap, 0.01f)
 			.Add(new Label("label", "Commander", kStyleEtched))
 			.Add(fName)
 		.End()
-		.AddGroup(B_VERTICAL, labelGap, 0)
+		.AddGroup(B_VERTICAL, labelGap, 0.01f)
 			.Add(new Label("label", "Day", kStyleEtched))
 			.Add(fDay)
 		.End()
-		.AddGroup(B_VERTICAL, labelGap, 0)
+		.AddGroup(B_VERTICAL, labelGap, 0.01f)
 			.Add(new Label("label", "Credits", kStyleEtched))
 			.Add(fCredits)
 		.End()
-		.AddGroup(B_VERTICAL, labelGap, 0)
+		.AddGroup(B_VERTICAL, labelGap, 0.01f)
 			.Add(new Label("label", "Debt", kStyleEtched))
 			.Add(fDebt)
 		.End()
-		.AddGroup(B_VERTICAL, labelGap, 0)
+		.AddGroup(B_VERTICAL, labelGap, 0.01f)
 			.Add(fFuelLabel)
 			.Add(fFuel)
 		.End()
-		.Add(fHull)
-		.AddGroup(B_VERTICAL, labelGap, 1)
-			.Add(new Label("label", "Location", kStyleEtched))
+		.Add(fHull, 0.01f)
+		.AddGroup(B_VERTICAL, labelGap, 100)
+			.Add(locationLabel)
 			.Add(lcd)
 		.End();
 }
