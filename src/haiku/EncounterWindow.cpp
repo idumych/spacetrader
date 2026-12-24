@@ -479,7 +479,8 @@ EncounterWindow::_ShowButtons()
 		const char* label = o.id == EncounterInterruptButton ? "Interrupt" : o.text;
 		Key* button = new Key(label, message, ButtonColor(o.id));
 		// No narrower than the mockup's keys
-		button->SetExplicitMinSize(BSize(ceilf(Px(96)), ceilf(Px(28))));
+		button->SetExplicitMinSize(BSize(std::max(ceilf(Px(96)),
+			button->PreferredSize().width), ceilf(Px(28))));
 		fButtons->AddView(button);
 		if (first == NULL)
 			first = button;

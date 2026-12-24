@@ -165,7 +165,8 @@ PlunderWindow::_Button(const char* label, Action action, int item, KeyColor colo
 		key->SetExplicitMinSize(BSize(B_SIZE_UNSET, ceilf(Px(26))));
 	} else {
 		// No narrower than the mockup's keys
-		key->SetExplicitMinSize(BSize(ceilf(Px(96)), ceilf(Px(28))));
+		key->SetExplicitMinSize(BSize(std::max(ceilf(Px(96)),
+			key->PreferredSize().width), ceilf(Px(28))));
 	}
 	return key;
 }
