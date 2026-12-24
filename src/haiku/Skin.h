@@ -205,6 +205,8 @@ public:
 						Key(const char* label, BMessage* message, KeyColor color = kKeyPlain);
 
 	virtual	void		Draw(BRect updateRect);
+	virtual	void		SetFont(const BFont* font, uint32 mask = B_FONT_ALL);
+	virtual	BSize		MaxSize();
 			void		SetKeyColor(KeyColor color);
 			KeyColor	GetKeyColor() const { return fColor; }
 			// A small lamp left of the label, lit while `on`

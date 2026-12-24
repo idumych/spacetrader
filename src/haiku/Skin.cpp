@@ -1084,6 +1084,27 @@ Key::Key(const char* label, BMessage* message, KeyColor color)
 }
 
 
+// BButton measured its label with the font it had: measure again
+void
+Key::SetFont(const BFont* font, uint32 mask)
+{
+	BButton::SetFont(font, mask);
+	InvalidateLayout();
+}
+
+
+// Never narrower than an explicit minimum width
+BSize
+Key::MaxSize()
+{
+	BSize max = BButton::MaxSize();
+	BSize min = MinSize();
+	max.width = std::max(max.width, min.width);
+	max.height = std::max(max.height, min.height);
+	return max;
+}
+
+
 void
 Key::SetKeyColor(KeyColor color)
 {
@@ -1246,11 +1267,16 @@ Key::Draw(BRect updateRect)
 	SetHighColor(text);
 	DrawString(label.String(), BPoint(x, y));
 
-	// Keyboard focus, in the system's navigation colour
+	// Keyboard focus: a glowing ring in the system's navigation colour
 	if (IsFocus() && Window() != NULL && Window()->IsActive()) {
-		SetHighColor(ui_color(B_KEYBOARD_NAVIGATION_COLOR));
-		SetPenSize(std::max(Px(1.5f), 1.f));
-		StrokeRoundRect(cap.InsetByCopy(-Px(1), -Px(1)), radius + 1, radius + 1);
+		rgb_color focus = ui_color(B_KEYBOARD_NAVIGATION_COLOR);
+		BRect ring = cap.InsetByCopy(-Px(1.5f), -Px(1.5f));
+		SetPenSize(std::max(Px(4), 3.f));
+		SetHighColor(WithAlpha(focus, 70));
+		StrokeRoundRect(ring, radius + Px(1.5f), radius + Px(1.5f));
+		SetPenSize(std::max(Px(2), 1.5f));
+		SetHighColor(focus);
+		StrokeRoundRect(ring, radius + Px(1.5f), radius + Px(1.5f));
 	}
 	PopState();
 }
