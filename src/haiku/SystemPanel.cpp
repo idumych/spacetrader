@@ -47,9 +47,9 @@ Heading(const char* text, bool right = false)
 void
 SetVisible(BView* view, bool visible)
 {
-	if (visible && view->IsHidden())
+	if (visible && view->IsHidden(view))
 		view->Show();
-	else if (!visible && !view->IsHidden())
+	else if (!visible && !view->IsHidden(view))
 		view->Hide();
 }
 
@@ -275,7 +275,8 @@ SystemPanel::ShowSubScreen(int formId)
 {
 	if (formId == SystemInformationForm)
 		_Opened();
-	else if (formId == PersonnelRosterForm && !fCrewButton[kHireRow]->IsHidden())
+	else if (formId == PersonnelRosterForm
+		&& !fCrewButton[kHireRow]->IsHidden(fCrewButton[kHireRow]))
 		fCrewButton[kHireRow]->MakeFocus(true);
 }
 
