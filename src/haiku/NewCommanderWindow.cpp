@@ -1,19 +1,21 @@
 // The new commander: the original's New Commander screen, where the player
 // names the commander, picks the difficulty and spreads the skill points
-#include <Button.h>
 #include <GridLayout.h>
 #include <LayoutBuilder.h>
-#include <StringView.h>
 #include <TextControl.h>
 #include <Window.h>
 
+#include <math.h>
 #include <string.h>
 
-#include <string>
+#include <algorithm>
 
 #include "Hooks.h"
 #include "Screens.h"
+#include "Skin.h"
 #include "Game.h"
+
+using namespace Skin;
 
 namespace {
 
@@ -37,14 +39,15 @@ public:
 	virtual	void		MessageReceived(BMessage* message);
 
 private:
-			BButton*	_StepButton(const char* label, int id);
+			Key*		_StepButton(const char* label, int id);
 			void		_Step(int id);
 			bool		_OK();
 			void		_ShowSkills();
 
 			BTextControl*	fName;
-			BStringView*	fRemaining;
-			BStringView*	fValue[kRowCount];
+			SevenSegmentView*	fRemaining;
+			Label*		fDifficulty;
+			SevenSegmentView*	fSkill[kRowCount];
 };
 
 
@@ -56,50 +59,79 @@ NewCommanderWindow::NewCommanderWindow(BWindow* parent)
 {
 	{
 		CoreLocker lock(gCoreLock);
-		fName = new BTextControl("name", "Name:", NameCommander, NULL);
+		fName = new BTextControl("name", NULL, NameCommander, NULL);
 	}
 	fName->TextView()->SetMaxBytes(NAMELEN);
-	fRemaining = new BStringView("remaining", "");
+	// The field's frame is drawn over the module's enamel
+	fName->SetViewColor(make_color(0x22, 0x31, 0x50));
+	fName->SetLowColor(fName->ViewColor());
+	fName->SetExplicitMinSize(BSize(Px(220), B_SIZE_UNSET));
+	fRemaining = new SevenSegmentView("remaining", 2, kGreen, 24);
 
 	static const struct { const char* label; int decrease, increase; } kRows[kRowCount] = {
-		{ "Difficulty:", NewCommanderDecDifficultyButton, NewCommanderIncDifficultyButton },
-		{ "Pilot:", NewCommanderDecPilotButton, NewCommanderIncPilotButton },
-		{ "Fighter:", NewCommanderDecFighterButton, NewCommanderIncFighterButton },
-		{ "Trader:", NewCommanderDecTraderButton, NewCommanderIncTraderButton },
-		{ "Engineer:", NewCommanderDecEngineerButton, NewCommanderIncEngineerButton },
+		{ "Difficulty", NewCommanderDecDifficultyButton, NewCommanderIncDifficultyButton },
+		{ "Pilot", NewCommanderDecPilotButton, NewCommanderIncPilotButton },
+		{ "Fighter", NewCommanderDecFighterButton, NewCommanderIncFighterButton },
+		{ "Trader", NewCommanderDecTraderButton, NewCommanderIncTraderButton },
+		{ "Engineer", NewCommanderDecEngineerButton, NewCommanderIncEngineerButton },
 	};
 
-	BButton* ok = new BButton("OK", new BMessage(kMsgOK));
+	// The difficulty on an LCD, with room for the longest name so the
+	// window keeps its size
+	fDifficulty = new Label("difficulty", "", kStyleLcd, true);
+	fDifficulty->SetAlignment(B_ALIGN_CENTER);
+	fDifficulty->SetExplicitMinSize(
+		BSize(be_bold_font->StringWidth("Impossible") + Px(8), B_SIZE_UNSET));
+	fDifficulty->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+	LcdView* lcd = new LcdView("difficulty lcd");
+	BLayoutBuilder::Group<>(lcd, B_HORIZONTAL)
+		.SetInsets(Px(10), Px(5), Px(10), Px(5))
+		.Add(fDifficulty);
+
+	Key* ok = new Key("OK", new BMessage(kMsgOK), kKeyGreen);
+	ok->SetExplicitMinSize(BSize(std::max(ceilf(Px(96)), ok->PreferredSize().width),
+		ceilf(Px(28))));
+
+	ModuleView* module = new ModuleView("module");
 	BGridLayout* grid;
-	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
-		.AddGrid(B_USE_DEFAULT_SPACING, B_USE_HALF_ITEM_SPACING)
+	BLayoutBuilder::Group<>(module, B_VERTICAL, Px(14))
+		.SetInsets(Px(22), Px(20), Px(22), Px(20))
+		.AddGrid(Px(10), Px(8))
 			.GetLayout(&grid)
-			.Add(fName->CreateLabelLayoutItem(), 0, 0)
-			.Add(fName->CreateTextViewLayoutItem(), 1, 0, 3, 1)
-			.Add(new BStringView("label", "Skill points left:"), 0, 2)
+			.Add(new Label("label", "Name", kStyleEngraved, true), 0, 0)
+			.Add(fName, 1, 0, 3, 1)
+			.Add(new Label("label", "Skill points left", kStyleEngraved, true), 0, 2)
 			.Add(fRemaining, 2, 2)
 		.End()
 		.AddGroup(B_HORIZONTAL)
 			.AddGlue()
 			.Add(ok)
 		.End();
+	grid->SetMinRowHeight(1, Px(34));
 
 	for (int i = 0; i < kRowCount; i++) {
 		// Difficulty first, then a row for the points left, then the skills
 		int row = i == kDifficulty ? 1 : i + 2;
-		fValue[i] = new BStringView("value", "");
-		fValue[i]->SetAlignment(B_ALIGN_CENTER);
-		grid->AddView(new BStringView("label", kRows[i].label), 0, row);
+		grid->AddView(new Label("label", kRows[i].label, kStyleEngraved, true), 0, row);
 		grid->AddView(_StepButton("−", kRows[i].decrease), 1, row);
-		grid->AddView(fValue[i], 2, row);
+		fSkill[i] = NULL;
+		if (i == kDifficulty)
+			grid->AddView(lcd, 2, row);
+		else {
+			fSkill[i] = new SevenSegmentView("skill", 2, kAmber, 24);
+			fSkill[i]->SetExplicitAlignment(BAlignment(B_ALIGN_CENTER, B_ALIGN_MIDDLE));
+			grid->AddView(fSkill[i], 2, row);
+		}
 		grid->AddView(_StepButton("+", kRows[i].increase), 3, row);
 	}
-	// Room for the longest difficulty name, so the window keeps its size
-	fValue[kDifficulty]->SetExplicitMinSize(
-		BSize(be_plain_font->StringWidth("Impossible") + 8, B_SIZE_UNSET));
-	fRemaining->SetAlignment(B_ALIGN_CENTER);
-	fRemaining->SetExplicitAlignment(BAlignment(B_ALIGN_CENTER, B_ALIGN_VERTICAL_CENTER));
+	fRemaining->SetExplicitAlignment(BAlignment(B_ALIGN_CENTER, B_ALIGN_MIDDLE));
+
+	ConsoleView* console = new ConsoleView("console");
+	BLayoutBuilder::Group<>(console, B_VERTICAL, 0)
+		.SetInsets(Px(10))
+		.Add(module);
+	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
+		.Add(console);
 
 	SetDefaultButton(ok);
 	fName->MakeFocus(true);
@@ -113,16 +145,19 @@ NewCommanderWindow::NewCommanderWindow(BWindow* parent)
 }
 
 
-BButton*
+Key*
 NewCommanderWindow::_StepButton(const char* label, int id)
 {
 	BMessage* message = new BMessage(kMsgStep);
 	message->AddInt32("id", id);
-	BButton* button = new BButton(label, message);
-	// Square buttons, not as wide as a label button
-	float height = button->PreferredSize().height;
-	button->SetExplicitSize(BSize(height, height));
-	return button;
+	Key* key = new Key(label, message);
+	BFont font(be_bold_font);
+	font.SetSize(be_plain_font->Size() * 16 / 12);
+	key->SetFont(&font);
+	// Square keys, not as wide as a label key
+	float size = ceilf(Px(30));
+	key->SetExplicitSize(BSize(size, size));
+	return key;
 }
 
 
@@ -226,12 +261,12 @@ void
 NewCommanderWindow::_ShowSkills()
 {
 	CoreLocker lock(gCoreLock);
-	fValue[kDifficulty]->SetText(DifficultyLevel[(int)Difficulty]);
-	fValue[kPilot]->SetText(std::to_string(COMMANDER.Pilot).c_str());
-	fValue[kFighter]->SetText(std::to_string(COMMANDER.Fighter).c_str());
-	fValue[kTrader]->SetText(std::to_string(COMMANDER.Trader).c_str());
-	fValue[kEngineer]->SetText(std::to_string(COMMANDER.Engineer).c_str());
-	fRemaining->SetText(std::to_string(RemainingSkillPoints()).c_str());
+	fDifficulty->SetText(DifficultyLevel[(int)Difficulty]);
+	fSkill[kPilot]->SetValue(COMMANDER.Pilot);
+	fSkill[kFighter]->SetValue(COMMANDER.Fighter);
+	fSkill[kTrader]->SetValue(COMMANDER.Trader);
+	fSkill[kEngineer]->SetValue(COMMANDER.Engineer);
+	fRemaining->SetValue(RemainingSkillPoints());
 }
 
 }	// namespace
