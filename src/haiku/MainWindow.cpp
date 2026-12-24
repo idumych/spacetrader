@@ -38,7 +38,11 @@ MainWindow::MainWindow(BRect frame)
 	fPanels[kTabCommander] = CreateCommanderPanel();
 	for (int i = 0; i < kTabCount; i++)
 		fTabs->AddTab(fPanels[i]);
+	// The pages and the status line take any width: the window can be
+	// resized, and doesn't narrow itself when a page with shorter text comes up
+	fTabs->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
 	fStatus = new BStringView("status", "");
+	fStatus->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 
 	BView* game = new BView("game", 0);
 	BLayoutBuilder::Group<>(game, B_VERTICAL, 0)
