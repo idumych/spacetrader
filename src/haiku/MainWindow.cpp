@@ -142,7 +142,7 @@ MainWindow::MainWindow(BRect frame)
 	BLayoutBuilder::Group<>(game, B_VERTICAL, gap)
 		.SetInsets(gap)
 		.AddGroup(B_HORIZONTAL, gap, 1)
-			.AddGroup(B_VERTICAL, gap, 0)
+			.AddGroup(B_VERTICAL, gap, 0.8f)
 				.Add(fChart, 1)
 				.Add(fTarget, 0)
 			.End()
@@ -155,7 +155,7 @@ MainWindow::MainWindow(BRect frame)
 	// What the pages show doesn't push the window wider or taller: the
 	// layout's minimum is fixed here, and the size the user picks wins
 	BSize min = game->GetLayout()->MinSize();
-	game->SetExplicitMinSize(BSize(std::max(min.width, Px(980)), std::max(min.height, Px(660))));
+	game->SetExplicitMinSize(BSize(std::max(min.width, Px(960)), std::max(min.height, Px(640))));
 
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 		.Add(KeyMenuBar())

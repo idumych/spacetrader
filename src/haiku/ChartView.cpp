@@ -86,8 +86,8 @@ BSize
 ChartView::MinSize()
 {
 	float frame = 2 * Px(kBezel + kMargin);
-	return BSize(ceilf(GALAXYWIDTH * 2.25f * Scale() + frame),
-		ceilf(GALAXYHEIGHT * 2.25f * Scale() + frame));
+	return BSize(ceilf(GALAXYWIDTH * 2.0f * Scale() + frame),
+		ceilf(GALAXYHEIGHT * 2.0f * Scale() + frame));
 }
 
 
@@ -465,11 +465,11 @@ TargetView::TargetView()
 	fPick->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
 	fWarp = new WarpButton("Warp", new BMessage(kMsgWarp));
 	fTrack = new Key("Track", new BMessage(kMsgTrackSystem), kKeyAmber);
-	fTrack->SetExplicitMinSize(BSize(Px(116), B_SIZE_UNSET));
+	fTrack->SetExplicitMinSize(BSize(Px(100), B_SIZE_UNSET));
 	fTrackLamp = new LampView("track lamp", kAmber);
 
 	LcdView* lcd = new LcdView("lcd");
-	lcd->SetExplicitMinSize(BSize(Px(220), B_SIZE_UNSET));
+	lcd->SetExplicitMinSize(BSize(Px(200), B_SIZE_UNSET));
 	BLayoutBuilder::Grid<>(lcd, Px(8), Px(5))
 		.SetInsets(Px(12), Px(9), Px(12), Px(9))
 		.Add(fName, 0, 0)

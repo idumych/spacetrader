@@ -191,7 +191,11 @@ public:
 
 	virtual void DrawContent(BRect frame)
 	{
-		DrawShip(this, frame, fType, fColors, false);
+		// Your own ship shows its damage, as on the Commander tab
+		float damage = 0;
+		if (fColors == kShipCommander && GetHullStrength() > 0)
+			damage = std::max(0.0f, 1.0f - (float)Ship.Hull / GetHullStrength());
+		DrawShip(this, frame, fType, fColors, false, damage);
 		// The original warned about tribbles when the Buy Ship screen was drawn
 		if (fDrawn != NULL && Ship.Tribbles > 0 && !TribbleMessage) {
 			BMessage message(kMsgPanelButton);
@@ -926,6 +930,7 @@ void
 ShipyardPanel::_UpdateService()
 {
 	fOwnShip->SetType(Ship.Type);
+	fOwnShip->Invalidate();
 
 	int tanks = GetFuelTanks();
 	bool fuelNeeded = GetFuel() < tanks;
