@@ -46,7 +46,6 @@ private:
 			void		_DrawWreck(BView* view, bool commander, float t);
 			void		_DrawPoliceLights(BView* view);
 			void		_DrawEffects(BView* view);
-			void		_DrawGlassOverlay(BView* view);
 			void		_Frame(bigtime_t duration);
 
 			BMessageRunner*	fPulse;
