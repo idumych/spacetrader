@@ -1,0 +1,3 @@
+Space Trader is a game of trade and adventure among 120 star systems. You start with a small ship, 1000 credits and a galaxy of systems that each want different goods: buy cheap, sell dear, upgrade your ship, and decide what to do about the police, the pirates and the traders you meet on the way.
+
+This is a port of Pieter Spronck's Space Trader 1.2.2 for Palm OS, released under the GNU General Public License. The game's rules are the original's C code; the screens and the art are new, written for the BeAPI: the galactic chart and the market, shipyard, bank and commander screens in one window, and encounters with animated ships in a window of their own.
