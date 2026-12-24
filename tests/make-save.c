@@ -3,9 +3,13 @@
 // that are hard to reach by playing. Copy the file into
 // ~/config/settings/Space Trader/ while the app is not running.
 //
-// usage: make-save OUTDIR [special-event-id] [seed] [plunder]
-// "plunder" starts at the Plunder screen with a surrendered pirate and a
-// nearly full hold. Build: make obj/test/make-save
+// usage: make-save OUTDIR [special-event-id] [seed] [MODE]
+// MODE "plunder" starts at the Plunder screen with a surrendered pirate and
+// a nearly full hold; "shipyard" docks at a hi-tech system with a
+// mercenary for hire; "destroyed" starts in an encounter with a pirate
+// that destroys our Flea at its first shot; "utopia" docks at Utopia with
+// the moon bought, so its special event ends the game.
+// Build: make obj/test/make-save
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -48,9 +52,36 @@ int main(int argc, char** argv)
 	Ship.Cargo[FURS] = 10; BuyingPrice[FURS] = 2500;
 	Ship.Cargo[GAMES] = 8; BuyingPrice[GAMES] = 1800;
 	Credits = 85000;
-	CURSYSTEM.Special = argc > 2 ? atoi(argv[2]) : LOTTERYWINNER;
+	const char* mode = argc > 4 ? argv[4] : "";
+	if (strcmp(mode, "shipyard") == 0) {
+		for (i = 0; i < MAXSOLARSYSTEM; i++) {
+			COMMANDER.CurSystem = i;
+			if (SolarSystem[i].TechLevel >= MAXTECHLEVEL - 1 && GetForHire() >= 0)
+				break;
+		}
+	} else if (strcmp(mode, "utopia") == 0) {
+		COMMANDER.CurSystem = UTOPIASYSTEM;
+		MoonBought = true;
+	}
+	DeterminePrices(COMMANDER.CurSystem);
+	if (strcmp(mode, "utopia") != 0)
+		CURSYSTEM.Special = argc > 2 ? atoi(argv[2]) : LOTTERYWINNER;
 	CurForm = SystemInformationForm;
-	if (argc > 4 && strcmp(argv[4], "plunder") == 0) {
+	if (strcmp(mode, "destroyed") == 0) {
+		/* a pirate Wasp attacks our bare Flea, hull 1 */
+		Opponent = Ship;
+		Opponent.Type = 9;
+		CreateShip(0);
+		Ship.Hull = 1;
+		Ship.Tribbles = 0;
+		COMMANDER.Pilot = 1;	/* fleeing rarely works */
+		EscapePod = false;
+		WarpSystem = COMMANDER.CurSystem;
+		Clicks = 10;
+		EncounterType = PIRATEATTACK;
+		CurForm = EncounterForm;
+	}
+	if (strcmp(mode, "plunder") == 0) {
 		/* a surrendered pirate Beetle with cargo; our hold nearly full */
 		Opponent = Ship;
 		Opponent.Type = 5;
