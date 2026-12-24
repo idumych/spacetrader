@@ -11,7 +11,7 @@ name: hpkg
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, ci-hpkg]   # shortcut: ci-hpkg until hpkg.yml is on main (dispatch needs it there)
   pull_request:
 
 permissions:
