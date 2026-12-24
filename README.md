@@ -1,0 +1,177 @@
+# Space Trader
+
+**Trade, fight and fly your way to a fortune among 120 star systems**, natively on
+[Renku OS](https://github.com/RenkuOS/Source) (a fork of Haiku). Packages for
+[VitruvianOS](https://v-os.dev) (V\OS), a BeOS-like OS based on Linux, and for Linux
+through [Hokku](https://github.com/idumych/hokku) are planned.
+
+A port of Pieter Spronck's Space Trader 1.2.2 for Palm OS. You start with a Gnat,
+1000 credits and a galaxy of systems that each want different goods. Buy cheap,
+sell dear, upgrade your ship, and decide what to do about the police, the pirates
+and the traders you meet on the way. The original game code runs unchanged in its
+rules; the screens are a new front end written against the BeAPI.
+
+> **Nothing is released yet.** Releases will appear on the
+> [releases page](https://github.com/idumych/spacetrader/releases), starting with a
+> Renku OS x86_64 package (`pkgman install ./spacetrader-<V>-1-x86_64.hpkg`).
+> Until then, [build it](#building) on Renku OS. [Status](#status) says what has
+> been tested.
+
+## Where it comes from
+
+Space Trader was written by **Pieter Spronck** for Palm OS (version 1.2.2, 2002) and
+released under the GNU General Public License, version 2 or later. This port
+imports its C source from
+[videogamepreservation/spacetrader](https://github.com/videogamepreservation/spacetrader)
+(the same code as [bytesuji/spacetrader](https://github.com/bytesuji/spacetrader),
+plus the licence and headers); the first commit is that import, unchanged apart from
+line endings.
+
+- **The game is the original's:** `src/core/` is Spronck's C code, with its Palm OS
+  user interface fenced off and a small shim standing in for the Palm calls it
+  still makes. Prices, encounters, quests, special events and scoring all come
+  from it.
+- **The screens are new:** `src/haiku/` is a native front end that lays the game
+  out for a desktop: the galactic chart and the docked screens side by side in one
+  window, and encounters in a window of their own.
+- **The art is new:** the ships, the chart, the encounter animations and the app
+  icon are new vector drawings. The original's pictures, by Alexander Lawrence, are
+  **not** used and are not covered by the GPL, so the Palm resource files are not in
+  this repository.
+
+This port is **not affiliated with or endorsed by Pieter Spronck**. It follows the
+[Haiku Human Interface Guidelines](https://www.haiku-os.org/community/getting-involved/designing/):
+sentence case for the original's Title Case labels, standard menus and shortcuts,
+settings in `~/config/settings/Space Trader`.
+
+## Features
+
+**Trading**
+- **Galactic chart:** all 120 systems, your fuel range, wormholes, the system you're
+  tracking; click a system to see its size, tech level, government, police and
+  pirates, and the cost of the warp.
+- **Market:** buy, sell and dump goods, with the target system's prices next to
+  this one's, so you can see the profit before you warp.
+- **Shipyard:** fuel, repairs, an escape pod, fifteen ship types to buy (with trade-in),
+  weapons, shields and gadgets to buy and sell.
+- **Bank:** loans and insurance.
+- **System:** news, special events and crew for hire.
+- **Commander:** your status, ship, quests and special cargo.
+
+**Encounters**
+- **Police, pirates and traders** in their own window: attack, flee, surrender,
+  submit to inspection, bribe, trade or ignore, as in the original.
+- **Animated fights:** laser bolts coloured by weapon, shield flashes, hull hits with
+  sparks, damage marks on the hull, ships that explode, and police lights.
+- **Plunder** a beaten ship, and jettison cargo when you need the room.
+
+**The rest of the game**
+- New commander with difficulty and skill points, high scores, retiring,
+  the end-of-game screens, a saved current game and snapshots to switch between,
+  and the original's settings and help texts.
+
+## Screenshots
+
+Taken on Renku OS x86_64 in a VM.
+
+| | |
+|---|---|
+| ![The welcome screen with a Wasp over a star field](docs/screenshots/renku-welcome.png) | ![The galactic chart next to the Market tab](docs/screenshots/renku-main-market.png) |
+| **Welcome**: the first screen of a new install | **Chart and market**: a target picked, its prices beside this system's |
+| ![A police Firefly with its lights on summons the player to an inspection](docs/screenshots/renku-police.png) | ![A fight with a pirate Bumblebee](docs/screenshots/renku-fight.png) |
+| **Police**: an inspection, lights flashing | **Pirates**: a fight with a pirate Bumblebee |
+| ![The Shipyard's list of ships for sale, with the Hornet's details](docs/screenshots/renku-shipyard-ships.png) | ![The Commander tab's status page](docs/screenshots/renku-commander.png) |
+| **Shipyard**: ships for sale, with trade-in prices | **Commander**: skills, money, kills and record |
+| ![The State Tribune newspaper](docs/screenshots/renku-news.png) | ![The Bank tab with a loan taken](docs/screenshots/renku-bank.png) |
+| **Newspaper**: the local headlines | **Bank**: loans and insurance |
+| ![The Settings window](docs/screenshots/renku-settings.png) | ![The New commander window with skill points shared out](docs/screenshots/renku-new-commander.png) |
+| **Settings**: the original's options in one window | **New commander**: name, difficulty and skills |
+
+## Status
+
+| Part | State |
+|---|---|
+| Game core (`src/core/`) | `make test`: a bot plays 400 random games of up to 1000 steps under the address and undefined-behaviour sanitizers, with save and load, on the host |
+| Main window: chart, warp, Market, System | Works on Renku x86_64: tested by hand |
+| Shipyard | Works on Renku: repairs, fuel, ships list, buying and selling equipment tested; buying a ship not yet tried by hand |
+| Bank | Works on Renku: loans, paying back, insurance tested |
+| Commander | Works on Renku: status, ship, quests, special cargo tested |
+| Encounters | Works on Renku: police (with lights), traders, pirates, fights, bounty, scooping, explosions tested |
+| Plunder, jettison, special events, newspaper, settings, new commander | Work on Renku: tested by hand |
+| High scores, retiring, game-over screens, hiring and firing crew, snapshots | Built; not yet all tried by hand |
+| `.hpkg` package | Not yet |
+| `.deb` packages for VitruvianOS | Not yet |
+| AppImage for Linux | Not yet |
+
+**Known limits:** the screenshots above predate a planned reskin of the whole
+interface and will be retaken after it.
+
+**Where it differs from the original:** the docked screens are tabs beside the chart
+instead of separate screens; encounters have animated fights; labels are in sentence
+case; all pictures are new.
+
+## Platforms
+
+| Platform | State |
+|---|---|
+| Renku OS x86_64 | Builds and runs; tested by hand in a VM |
+| Renku OS arm64 | Not built yet |
+| VitruvianOS, amd64 and arm64 | Not built yet |
+| Linux (through Hokku), x86_64 and aarch64 | Not built yet |
+
+## Using it
+
+Start Space Trader from the Deskbar's Applications menu (or run `SpaceTrader` from
+where you built it). Click **New game** on the welcome screen, share out your skill
+points, then pick a system on the chart and click **Warp**. The game saves itself
+when you quit and carries on where you left off.
+
+| Keys | Action |
+|---|---|
+| Alt+N | New game |
+| Alt+S | Save snapshot |
+| Alt+1 … Alt+5 | System, Market, Shipyard, Bank, Commander tab |
+| Alt+H | Help on this tab |
+| Alt+, | Settings |
+| Alt+Q | Quit |
+
+Saved games and high scores are in `~/config/settings/Space Trader`.
+
+## Building
+
+On Renku OS (or Haiku), with `gcc`, `make` and `haiku_devel` installed:
+
+    make            # ./SpaceTrader
+    make install    # copies it to ~/config/non-packaged/apps
+
+On any host with a C compiler:
+
+    make test                     # the bot plays 400 games under ASan and UBSan
+    sh tools/haiku-typecheck.sh   # checks src/haiku against Haiku's headers (needs .haiku-headers)
+
+`make obj/test/make-save` builds a test aid that writes a saved game set up for
+trying screens that are hard to reach by playing (a strong ship, the Plunder screen,
+a shipyard, being destroyed, Utopia); see `tests/make-save.c`.
+
+## How it's built
+
+- `src/core/` is Spronck's C code. Its Palm OS UI is fenced off with `#ifdef PALM_UI`;
+  `PalmShim.c` provides what the game still needs from Palm OS (strings, memory,
+  random numbers, forms and alerts) and calls the front end through the `ui_*` hooks
+  in `UiHooks.h`. `Resources.c` holds the original's alerts, strings and forms,
+  generated from its resource file by `tools/extract-resources.py`.
+- The game still decides which form is current and which buttons show; the front end
+  shows each Palm form as a tab, a window or a dialog laid out from the form's
+  resources, and draws the original's screen text with native controls.
+- `src/haiku/` is the BeAPI front end: `MainWindow` (chart and tabs),
+  `EncounterWindow` and `EncounterView` (the fight and its animations, fed by the
+  core's `ui_shot` hook), `ShipArt` (the fifteen ships as vector drawings).
+- `tests/bot.c` plays random games against the core with no UI at all.
+
+The commit messages describe each step of the port.
+
+## Licence
+
+GNU General Public License, version 2 or later; see [COPYING](COPYING).
+Copyright 2000–2002 Pieter Spronck (the game); 2026 Ian Dumych (the port, the
+Haiku front end and its art).
