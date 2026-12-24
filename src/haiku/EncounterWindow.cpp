@@ -478,10 +478,8 @@ EncounterWindow::_ShowButtons()
 		// The Palm had no room to spell it out
 		const char* label = o.id == EncounterInterruptButton ? "Interrupt" : o.text;
 		Key* button = new Key(label, message, ButtonColor(o.id));
-		// As wide as the bold label (BButton measured it before Key made
-		// it bold), and no narrower than the mockup's keys
-		button->SetExplicitSize(BSize(std::max(Px(96),
-			ceilf(be_bold_font->StringWidth(label) + Px(24))), ceilf(Px(28))));
+		// No narrower than the mockup's keys
+		button->SetExplicitMinSize(BSize(ceilf(Px(96)), ceilf(Px(28))));
 		fButtons->AddView(button);
 		if (first == NULL)
 			first = button;

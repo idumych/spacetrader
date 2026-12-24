@@ -142,8 +142,7 @@ WelcomeView::WelcomeView()
 	ConsoleView("welcome")
 {
 	fNewGame = new Key("New game", new BMessage(kMsgNewGame), kKeyGreen);
-	fNewGame->SetExplicitSize(BSize(std::max(Px(140),
-		ceilf(be_bold_font->StringWidth("New game") + Px(40))), ceilf(Px(32))));
+	fNewGame->SetExplicitMinSize(BSize(ceilf(Px(140)), ceilf(Px(32))));
 	BLayoutBuilder::Group<>(this, B_VERTICAL, Px(14))
 		.SetInsets(Px(16), Px(16), Px(16), Px(20))
 		.Add(new TitleScene(), 1)
