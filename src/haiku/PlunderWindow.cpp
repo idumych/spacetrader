@@ -227,9 +227,10 @@ PlunderWindow::_Button(const char* label, Action action, int item, KeyColor colo
 		key->SetFont(&font);
 		key->SetExplicitSize(BSize(ceilf(font.StringWidth(label) + Px(22)), ceilf(Px(26))));
 	} else {
-		// BButton measured the label before Key made it bold
-		key->SetExplicitMinSize(BSize(std::max(Px(96),
-			ceilf(be_bold_font->StringWidth(label) + Px(24))), B_SIZE_UNSET));
+		// As wide as the bold label (BButton measured it before Key made
+		// it bold)
+		key->SetExplicitSize(BSize(std::max(Px(96),
+			ceilf(be_bold_font->StringWidth(label) + Px(24))), ceilf(Px(28))));
 	}
 	return key;
 }

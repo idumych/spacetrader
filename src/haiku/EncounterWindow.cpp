@@ -51,8 +51,8 @@ public:
 
 	virtual BSize MinSize()
 	{
-		// Four lines; the rare fifth squeezes in
-		return BSize(Px(400), ceilf(_LineHeight() * 4 + Px(18)));
+		// Three lines; a fourth and fifth squeeze in
+		return BSize(Px(400), ceilf(_LineHeight() * 3 + Px(18)));
 	}
 
 	virtual BSize PreferredSize()
@@ -189,11 +189,12 @@ public:
 		BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 			.SetInsets(Px(18), Px(8), Px(22), Px(10))
 			.AddGroup(B_HORIZONTAL, Px(3))
+				.SetInsets(0, 0, 0, Px(3))
 				.Add(fLamp)
 				.Add(fTitle)
 				.AddGlue()
 			.End()
-			.AddGrid(Px(8), 0)
+			.AddGrid(Px(8), Px(2))
 				.Add(fHullLabel, 0, 0)
 				.Add(fHull, 1, 0)
 				.Add(fHullPercent, 2, 0)
@@ -369,7 +370,10 @@ EncounterWindow::EncounterWindow(BWindow* parent)
 		.AddGroup(B_HORIZONTAL, Px(12))
 			.SetInsets(0, Px(2), Px(4), 0)
 			.GetLayout(&fButtons)
-			// Empty, the row would keep the window from growing wider
+			// Room for the keys before there are any, so the window opens
+			// at its full size; and empty, the row would keep the window
+			// from growing wider
+			.Add(BSpaceLayoutItem::CreateVerticalStrut(ceilf(Px(28))))
 			.AddGlue()
 		.End();
 
@@ -456,14 +460,14 @@ EncounterWindow::_ShowText()
 void
 EncounterWindow::_ShowButtons()
 {
-	while (BLayoutItem* item = fButtons->RemoveItem((int32)0)) {
+	// The strut and the glue stay
+	while (BLayoutItem* item = fButtons->RemoveItem((int32)2)) {
 		delete item->View();
 		delete item;
 	}
 	FormPtr form = ScreenForm();
 	if (form == NULL || form->resource->id != EncounterForm)
 		return;
-	fButtons->AddItem(BSpaceLayoutItem::CreateGlue());
 	BButton* first = NULL;
 	for (int i = 0; i < form->resource->objectCount; i++) {
 		const FormObject& o = form->resource->objects[i];
@@ -474,9 +478,10 @@ EncounterWindow::_ShowButtons()
 		// The Palm had no room to spell it out
 		const char* label = o.id == EncounterInterruptButton ? "Interrupt" : o.text;
 		Key* button = new Key(label, message, ButtonColor(o.id));
-		// BButton measured the label before Key made it bold
-		button->SetExplicitMinSize(BSize(std::max(Px(96),
-			ceilf(be_bold_font->StringWidth(label) + Px(24))), B_SIZE_UNSET));
+		// As wide as the bold label (BButton measured it before Key made
+		// it bold), and no narrower than the mockup's keys
+		button->SetExplicitSize(BSize(std::max(Px(96),
+			ceilf(be_bold_font->StringWidth(label) + Px(24))), ceilf(Px(28))));
 		fButtons->AddView(button);
 		if (first == NULL)
 			first = button;

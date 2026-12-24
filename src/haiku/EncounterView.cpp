@@ -214,7 +214,7 @@ BRect
 EncounterView::_ShipFrame(bool commander) const
 {
 	BRect glass = _Glass();
-	float width = std::min(glass.Width() * 0.37f, glass.Height() * 1.0f);
+	float width = std::min(glass.Width() * 0.38f, glass.Height() * 1.15f);
 	float height = width * 0.6f;
 	float y = glass.top + (glass.Height() - height) / 2;
 	float x = commander ? glass.left + glass.Width() * 0.055f
