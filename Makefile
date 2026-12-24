@@ -155,6 +155,10 @@ hpkg:
 # Host-side tests: only portable code, no Haiku headers. The bot plays
 # random games against the core under the address and UB sanitizers.
 SANITIZE := -fsanitize=address,undefined -fno-sanitize-recover=undefined
+ifeq ($(UNAME),Haiku)
+  # Renku's libasan doesn't load (no dl_iterate_phdr), so build-hpkg.sh runs it plain
+  SANITIZE :=
+endif
 obj/test/bot: tests/bot.c $(CORE_SRCS) $(wildcard src/core/*.h)
 	@mkdir -p obj/test
 	$(CC) $(CFLAGS) -O1 $(SANITIZE) tests/bot.c $(CORE_SRCS) -o $@
