@@ -2,10 +2,7 @@
 // They are the game's own options, kept with the saved game, so the window
 // shows the current game's whenever it comes to the front, and a change
 // applies at once.
-#include <Box.h>
-#include <CheckBox.h>
 #include <LayoutBuilder.h>
-#include <StringView.h>
 #include <TextControl.h>
 #include <Window.h>
 
@@ -17,7 +14,10 @@
 
 #include "Hooks.h"
 #include "Screens.h"
+#include "Skin.h"
 #include "Game.h"
+
+using namespace Skin;
 
 namespace {
 
@@ -33,12 +33,12 @@ public:
 	virtual	void		WindowActivated(bool active);
 
 private:
-			BCheckBox*	_Option(const char* label, Boolean* value);
+			Toggle*		_Option(const char* label, Boolean* value);
 			void		_Load();
 
 			struct Option {
 				Boolean* value;
-				BCheckBox* box;
+				Toggle* box;
 			};
 			std::vector<Option>	fOptions;
 			BTextControl*	fLeaveEmpty;
@@ -53,29 +53,32 @@ SettingsWindow::SettingsWindow()
 	BWindow(BRect(0, 0, 100, 100), "Settings", B_TITLED_WINDOW,
 		B_NOT_ZOOMABLE | B_NOT_RESIZABLE | B_AUTO_UPDATE_SIZE_LIMITS | B_CLOSE_ON_ESCAPE)
 {
-	fLeaveEmpty = new BTextControl("leave empty", "Cargo bays to leave empty:", "",
-		new BMessage(kMsgLeaveEmpty));
+	fLeaveEmpty = new BTextControl("leave empty", NULL, "", new BMessage(kMsgLeaveEmpty));
 	fLeaveEmpty->SetModificationMessage(new BMessage(kMsgLeaveEmpty));
 	for (uint32 c = 0; c < 256; c++) {
 		if (c < '0' || c > '9')
 			fLeaveEmpty->TextView()->DisallowChar(c);
 	}
 	fLeaveEmpty->TextView()->SetMaxBytes(2);
-	fLeaveEmpty->TextView()->SetExplicitMaxSize(
-		BSize(be_plain_font->StringWidth("0") * 5, B_SIZE_UNSET));
+	fLeaveEmpty->SetExplicitMaxSize(
+		BSize(be_plain_font->StringWidth("0") * 5 + Px(12), B_SIZE_UNSET));
+	// The field's frame is drawn over the inset's enamel
+	fLeaveEmpty->SetViewColor(make_color(0x16, 0x20, 0x36));
+	fLeaveEmpty->SetLowColor(fLeaveEmpty->ViewColor());
+	Label* leaveEmpty = new Label("label", "Cargo bays to leave empty:", kStyleText);
 
-	BBox* encounters = new BBox("encounters");
-	encounters->SetLabel("Always ignore when it is safe");
-	BBox* arrival = new BBox("arrival");
-	arrival->SetLabel("On arrival");
-	BBox* other = new BBox("other");
-	other->SetLabel("Trading and fighting");
-	BBox* game = new BBox("game");
-	game->SetLabel("Other");
+	InsetView* encounters = new InsetView("encounters", "Always ignore when it is safe");
+	InsetView* arrival = new InsetView("arrival", "On arrival");
+	InsetView* other = new InsetView("other", "Trading and fighting");
+	InsetView* game = new InsetView("game", "Other");
+	InsetView* insets[] = { encounters, arrival, other, game };
+	for (InsetView* inset : insets)
+		inset->SetLamp(true, kGreen);
+	const float spacing = Px(2);
 
-	BLayoutBuilder::Group<>(encounters, B_VERTICAL, 0)
-		.SetInsets(B_USE_ITEM_INSETS, B_USE_BIG_INSETS, B_USE_ITEM_INSETS, B_USE_ITEM_INSETS)
-		.AddGroup(B_HORIZONTAL)
+	BLayoutBuilder::Group<>(encounters, B_VERTICAL, spacing)
+		.SetInsets(Px(14), encounters->TitleHeight(), Px(14), Px(10))
+		.AddGroup(B_HORIZONTAL, Px(16))
 			.Add(_Option("Police", &AlwaysIgnorePolice))
 			.Add(_Option("Pirates", &AlwaysIgnorePirates))
 			.Add(_Option("Traders", &AlwaysIgnoreTraders))
@@ -83,35 +86,42 @@ SettingsWindow::SettingsWindow()
 		.End()
 		.Add(_Option("Traders offering deals in orbit", &AlwaysIgnoreTradeInOrbit));
 
-	BLayoutBuilder::Group<>(arrival, B_VERTICAL, 0)
-		.SetInsets(B_USE_ITEM_INSETS, B_USE_BIG_INSETS, B_USE_ITEM_INSETS, B_USE_ITEM_INSETS)
+	BLayoutBuilder::Group<>(arrival, B_VERTICAL, spacing)
+		.SetInsets(Px(14), arrival->TitleHeight(), Px(14), Px(10))
 		.Add(_Option("Get a full tank", &AutoFuel))
 		.Add(_Option("Get the hull fully repaired", &AutoRepair))
 		.Add(_Option("Stop tracking a system once there", &TrackAutoOff));
 
-	BLayoutBuilder::Group<>(other, B_VERTICAL, 0)
-		.SetInsets(B_USE_ITEM_INSETS, B_USE_BIG_INSETS, B_USE_ITEM_INSETS, B_USE_ITEM_INSETS)
+	BLayoutBuilder::Group<>(other, B_VERTICAL, spacing)
+		.SetInsets(Px(14), other->TitleHeight(), Px(14), Px(10))
 		.Add(_Option("Reserve money for warp costs", &ReserveMoney))
 		.Add(_Option("Continuous attack and flight", &Continuous))
 		.Add(_Option("Always pay for the newspaper", &NewsAutoPay))
-		.AddGroup(B_HORIZONTAL)
-			.SetInsets(0, B_USE_HALF_ITEM_SPACING, 0, 0)
-			.Add(fLeaveEmpty->CreateLabelLayoutItem())
-			.Add(fLeaveEmpty->CreateTextViewLayoutItem())
+		.AddGroup(B_HORIZONTAL, Px(8))
+			.SetInsets(Px(4), Px(4), 0, 0)
+			.Add(leaveEmpty)
+			.Add(fLeaveEmpty)
 			.AddGlue()
 		.End();
 
-	BLayoutBuilder::Group<>(game, B_VERTICAL, 0)
-		.SetInsets(B_USE_ITEM_INSETS, B_USE_BIG_INSETS, B_USE_ITEM_INSETS, B_USE_ITEM_INSETS)
+	BLayoutBuilder::Group<>(game, B_VERTICAL, spacing)
+		.SetInsets(Px(14), game->TitleHeight(), Px(14), Px(10))
 		.Add(_Option("Remind about loans", &RemindLoans))
 		.Add(_Option("Say which game is loaded at startup", &IdentifyStartup));
 
-	BLayoutBuilder::Group<>(this, B_VERTICAL, B_USE_DEFAULT_SPACING)
-		.SetInsets(B_USE_WINDOW_INSETS)
+	ModuleView* module = new ModuleView("module");
+	BLayoutBuilder::Group<>(module, B_VERTICAL, Px(10))
+		.SetInsets(Px(18), Px(18), Px(18), Px(18))
 		.Add(encounters)
 		.Add(arrival)
 		.Add(other)
 		.Add(game);
+	ConsoleView* console = new ConsoleView("console");
+	BLayoutBuilder::Group<>(console, B_VERTICAL, 0)
+		.SetInsets(Px(10))
+		.Add(module);
+	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
+		.Add(console);
 
 	_Load();
 	ResizeToPreferred();
@@ -119,12 +129,12 @@ SettingsWindow::SettingsWindow()
 }
 
 
-BCheckBox*
+Toggle*
 SettingsWindow::_Option(const char* label, Boolean* value)
 {
 	BMessage* message = new BMessage(kMsgOption);
 	message->AddInt32("index", fOptions.size());
-	BCheckBox* box = new BCheckBox(label, label, message);
+	Toggle* box = new Toggle(label, label, message);
 	fOptions.push_back(Option{value, box});
 	return box;
 }
