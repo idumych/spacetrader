@@ -158,6 +158,10 @@ obj/test/bot: tests/bot.c $(CORE_SRCS) $(wildcard src/core/*.h)
 	@mkdir -p obj/test
 	$(CC) $(CFLAGS) -O1 $(SANITIZE) tests/bot.c $(CORE_SRCS) -o $@
 
+obj/test/make-save: tests/make-save.c $(CORE_SRCS) $(wildcard src/core/*.h)
+	@mkdir -p obj/test
+	$(CC) $(CFLAGS) tests/make-save.c $(CORE_SRCS) -o $@
+
 test: obj/test/bot
 	obj/test/bot 200 1000 1
 	obj/test/bot 200 1000 2
