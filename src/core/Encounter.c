@@ -63,6 +63,7 @@
 // *************************************************************************
 
 #include "external.h"
+#include "UiHooks.h"
 
 static Boolean playerShipNeedsUpdate, opponentShipNeedsUpdate;
 
@@ -386,7 +387,6 @@ static void Scoop( void )
 				return;
 
 			frm = FrmInitForm( DumpCargoForm );
-			FrmSetEventHandler( frm, DiscardCargoFormHandleEvent );
 			FrmDoDialog( frm );
 			FrmDeleteForm( frm ); 
 		}
@@ -442,6 +442,7 @@ static long TotalShieldStrength( SHIP* Sh )
 // *************************************************************************
 // Show the ship stats on the encounter screen
 // *************************************************************************
+#ifdef PALM_UI
 void ShowShip( SHIP* Sh, int offset, Boolean commandersShip )
 {
 	int x, y, x2, y2, startdamage, startshield, icon;
@@ -553,11 +554,14 @@ void ShowShip( SHIP* Sh, int offset, Boolean commandersShip )
 		}
 	}
 }
+#endif
+
 
 
 // *************************************************************************
 // Display on the encounter screen the ships (and also wipe it)
 // *************************************************************************
+#ifdef PALM_UI
 static void EncounterDisplayShips( void )
 {
 
@@ -577,6 +581,8 @@ static void EncounterDisplayShips( void )
 
 
 }
+#endif
+
 
 
 // *************************************************************************
@@ -792,7 +798,7 @@ static void Arrested( void )
 // *************************************************************************
 static Boolean ExecuteAttack( SHIP* Attacker, SHIP* Defender, Boolean Flees, Boolean CommanderUnderAttack )
 {
-	long Damage, prevDamage;
+	long Damage, prevDamage, ShieldDamage;
 	int i;
 
 	// On beginner level, if you flee, you will escape unharmed.
@@ -803,8 +809,11 @@ static Boolean ExecuteAttack( SHIP* Attacker, SHIP* Defender, Boolean Flees, Boo
 	// is fleeing the attacker has a free shot, but the chance to hit is smaller
 	if (GetRandom( FighterSkill( Attacker ) + Shiptype[Defender->Type].Size ) < 
 		(Flees ? 2 : 1) * GetRandom( 5 + (PilotSkill( Defender ) >> 1) ))
+	{
 		// Misses
+		ui_shot( !CommanderUnderAttack, kShotMissed, 0, 0 );
 		return false;
+	}
 
 	if (TotalWeapons( Attacker, -1, -1) <= 0)
 		Damage = 0L;
@@ -821,7 +830,10 @@ static Boolean ExecuteAttack( SHIP* Attacker, SHIP* Defender, Boolean Flees, Boo
 		Damage = GetRandom( (TotalWeapons( Attacker, -1, -1 ) * (100 + 2*EngineerSkill( Attacker )) / 100) );
 
 	if (Damage <= 0L)
+	{
+		ui_shot( !CommanderUnderAttack, kShotMissed, 0, 0 );
 		return false;
+	}
 
 	// Reactor on board -- damage is boosted!
 	if (CommanderUnderAttack && ReactorStatus > 0 && ReactorStatus < 21)
@@ -833,6 +845,7 @@ static Boolean ExecuteAttack( SHIP* Attacker, SHIP* Defender, Boolean Flees, Boo
 	}
 	
 	// First, shields are depleted
+	ShieldDamage = Damage;
 	for (i=0; i<MAXSHIELD; ++i)
 	{
 		if (Defender->Shield[i] < 0)
@@ -848,6 +861,7 @@ static Boolean ExecuteAttack( SHIP* Attacker, SHIP* Defender, Boolean Flees, Boo
 	}
 
 	prevDamage = Damage;
+	ShieldDamage -= Damage;
 	
 	// If there still is damage after the shields have been depleted, 
 	// this is subtracted from the hull, modified by the engineering skill
@@ -882,6 +896,9 @@ static Boolean ExecuteAttack( SHIP* Attacker, SHIP* Defender, Boolean Flees, Boo
 			opponentShipNeedsUpdate = true;
 		}
 	}
+
+	ui_shot( !CommanderUnderAttack, Damage > 0 ? kShotHitHull : kShotHitShields,
+		ShieldDamage, Damage > 0 ? Damage : 0 );
 
 	return true;
 }
@@ -1074,17 +1091,7 @@ static int ExecuteAction( Boolean CommanderFlees )
 			AutoAttack = false;
 			AutoFlee = false;
 			if (CommanderGotHit)
-			{
-				ShowShip( &Ship, 6, true );
-				frmP = FrmGetActiveForm();
-				for (i=0; i<TRIBBLESONSCREEN; ++i)
-				{
-					objindex = FrmGetObjectIndex( frmP, EncounterTribble0Button + i );
-					cp = (ControlPtr)FrmGetObjectPtr( frmP, objindex );
-					CtlDrawControl( cp );
-				}
 				FrmAlert( YouEscapedWithDamageAlert );
-			}
 			else
 				FrmAlert( YouEscapedAlert );
 			if (ENCOUNTERMONSTER( EncounterType ))
@@ -1181,12 +1188,6 @@ static int ExecuteAction( Boolean CommanderFlees )
 	}
 	
 	// Show new status
-	frmP = FrmGetActiveForm();
-
-	EncounterButtons();
-	// FrmDrawForm( frmP );
-	EncounterDisplayShips();
-
 	if (ENCOUNTERPOLICE( PrevEncounterType ))
 		StrCopy( SBuf2, "police ship" );
 	else if (ENCOUNTERPIRATE( PrevEncounterType ))
@@ -1265,15 +1266,6 @@ static int ExecuteAction( Boolean CommanderFlees )
 		y += 13;
 	}
 	
-	EncounterDisplayNextAction( false );
-
-	for (i=0; i<TRIBBLESONSCREEN; ++i)
-	{
-		objindex = FrmGetObjectIndex( frmP, EncounterTribble0Button + i );
-		cp = (ControlPtr)FrmGetObjectPtr( frmP, objindex );
-		CtlDrawControl( cp );
-	}
-
 	return true;
 }
 
@@ -1307,7 +1299,7 @@ long TotalWeapons( SHIP* Sh, int minWeapon, int maxWeapon )
 }
 
 
-static void DrawEncounterForm()
+void DrawEncounterForm()
 {
 	FormPtr frmP;
  	int d, i;
@@ -1317,16 +1309,7 @@ static void DrawEncounterForm()
 	frmP = FrmGetActiveForm();
 
 	EncounterButtons();
-	FrmDrawForm( frmP );
 
-	// This is an ugly hack. It seems to fix a PalmOS 3.0 bug.
-	if (BELOW35)
-		EncounterButtons();
-
-	playerShipNeedsUpdate=true;
-	opponentShipNeedsUpdate=true;
-
-	EncounterDisplayShips();
 	EncounterDisplayNextAction( true );
 
 	if (EncounterType == POSTMARIEPOLICEENCOUNTER)
@@ -1387,8 +1370,7 @@ static void DrawEncounterForm()
 	{
 		objindex = FrmGetObjectIndex( frmP, EncounterTribble0Button +
 			GetRandom( TRIBBLESONSCREEN ) );
-		cp = (ControlPtr)FrmGetObjectPtr( frmP, objindex );
-		CtlShowControl( cp );
+		FrmShowObject( frmP, objindex );
 	}
 
 
@@ -1397,7 +1379,11 @@ static void DrawEncounterForm()
 // *************************************************************************
 // Encounter screen Event Handler
 // *************************************************************************
-Boolean EncounterFormHandleEvent ( EventPtr eventP )
+// *************************************************************************
+// A button on the Encounter screen (the ctlSelectEvent of the original's
+// EncounterFormHandleEvent)
+// *************************************************************************
+Boolean EncounterAction( int ControlID )
 {
     Boolean handled = false;
 	FormPtr frmP, frm;
@@ -1411,69 +1397,39 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 	EventType event;
 #endif
 
-	switch (eventP->eType) 
+	// ControlID 0 is the Palm nilEvent: the next round of an automatic
+	// attack or flight
+	switch (ControlID == 0) 
 	{
-		case frmOpenEvent:
-		case frmUpdateEvent:
-			DrawEncounterForm();
-			handled = true;
-			break;
-
-#ifdef HWATTACK
-		case keyDownEvent:
-			if (! UseHWButtons)
-				return false;
-			MemSet(&event, sizeof(event), 0);
-			event.eType = ctlSelectEvent;
-			if (eventP->data.keyDown.chr == hard1Chr)
-				event.data.ctlSelect.controlID = hwbutton[0];
-			else if (eventP->data.keyDown.chr == hard2Chr)
-				event.data.ctlSelect.controlID = hwbutton[1];
-			else if (eventP->data.keyDown.chr == hard3Chr)
-				event.data.ctlSelect.controlID = hwbutton[2];
-			else if (eventP->data.keyDown.chr == hard4Chr)
-				event.data.ctlSelect.controlID = hwbutton[3];
-	     	if (event.data.ctlSelect.controlID > 0)
-	     		EvtAddEventToQueue(&event);	
-	     	else
-	     		return true;
-			handled = true;
-			break;
-#endif
-
-		case nilEvent:
+		case true:
 			if (!Continuous)
 				return true;
 			if (!(AutoAttack || AutoFlee))
 				return true;
 			// Don't put anything in between the nilEvent and the ctlSelectEvent; these two
 			// run into each other!				
-		case ctlSelectEvent:
+		case false:
 			
-			if (eventP->data.ctlSelect.controlID >= EncounterTribble0Button &&
-				eventP->data.ctlSelect.controlID < EncounterTribble0Button + TRIBBLESONSCREEN)
+			if (ControlID >= EncounterTribble0Button &&
+				ControlID < EncounterTribble0Button + TRIBBLESONSCREEN)
 			{
 				if (AutoAttack || AutoFlee)
 					RedrawButtons = true;
 				AutoAttack = false;
 				AutoFlee = false;
-				if (RedrawButtons)
-					EncounterButtons();
 					
 				FrmAlert( SqueekAlert );
 				handled = true;
 				break;
 			}
 
-			if (((eventP->eType == nilEvent) && AutoAttack) || 
-				(eventP->data.ctlSelect.controlID == EncounterAttackButton)) // Attack
+			if (((ControlID == 0) && AutoAttack) || 
+				(ControlID == EncounterAttackButton)) // Attack
 			{
 				if (AutoAttack || AutoFlee)
 					RedrawButtons = true;
 				AutoAttack = false;
 				AutoFlee = false;
-				if (RedrawButtons)
-					EncounterButtons();
 					
 				if (TotalWeapons( &Ship, -1, -1 ) <= 0)
 				{
@@ -1573,15 +1529,13 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 				if (Ship.Hull <= 0)
 					return true;
 			}					
-			else if (((eventP->eType == nilEvent) && AutoFlee) || 
-				(eventP->data.ctlSelect.controlID == EncounterFleeButton)) // Flee
+			else if (((ControlID == 0) && AutoFlee) || 
+				(ControlID == EncounterFleeButton)) // Flee
 			{			
 				if (AutoAttack || AutoFlee)
 					RedrawButtons = true;
 				AutoAttack = false;
 				AutoFlee = false;
-				if (RedrawButtons)
-					EncounterButtons();
 					
 				if (EncounterType == POLICEINSPECTION && Ship.Cargo[FIREARMS] <= 0 &&
 					Ship.Cargo[NARCOTICS] <= 0 && WildStatus != 1 && (ReactorStatus == 0 || ReactorStatus == 21))
@@ -1621,17 +1575,15 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 				if (Ship.Hull <= 0)
 					return true;
 			}
-			else if (eventP->data.ctlSelect.controlID == EncounterIgnoreButton) // Ignore
+			else if (ControlID == EncounterIgnoreButton) // Ignore
 			{			
 				// Only occurs when opponent either ignores you or flees, so just continue
 				if (AutoAttack || AutoFlee)
 					RedrawButtons = true;
 				AutoAttack = false;
 				AutoFlee = false;
-				if (RedrawButtons)
-					EncounterButtons();
 			}					
-			else if (eventP->data.ctlSelect.controlID == EncounterTradeButton) // Trade in Orbit
+			else if (ControlID == EncounterTradeButton) // Trade in Orbit
 			{			
 				if (EncounterType == TRADERBUY)
 				{				
@@ -1806,7 +1758,7 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 					FrmDeleteForm( frm );
 				}
 			}					
-			else if (eventP->data.ctlSelect.controlID == EncounterYieldButton) // Yield Narcotics from Marie Celeste
+			else if (ControlID == EncounterYieldButton) // Yield Narcotics from Marie Celeste
 			{	
 				
 			    if (WildStatus == 1)
@@ -1835,14 +1787,12 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 					FrmAlert(YieldNarcoticsAlert);
 				}
 			}					
-			else if (eventP->data.ctlSelect.controlID == EncounterSurrenderButton) // Surrender
+			else if (ControlID == EncounterSurrenderButton) // Surrender
 			{
 				if (AutoAttack || AutoFlee)
 					RedrawButtons = true;
 				AutoAttack = false;
 				AutoFlee = false;
-				if (RedrawButtons)
-					EncounterButtons();
 					
 				if (Opponent.Type == MANTISTYPE)
 				{
@@ -1964,14 +1914,12 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 					}
 				}
 			}
-			else if (eventP->data.ctlSelect.controlID == EncounterBribeButton) // Bribe
+			else if (ControlID == EncounterBribeButton) // Bribe
 			{			
 				if (AutoAttack || AutoFlee)
 					RedrawButtons = true;
 				AutoAttack = false;
 				AutoFlee = false;
-				if (RedrawButtons)
-					EncounterButtons();
 					
 				if (Politics[SolarSystem[WarpSystem].Politics].BribeLevel <= 0)
 				{
@@ -2030,14 +1978,12 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 				else
 					return true;					
 			}
-			else if (eventP->data.ctlSelect.controlID == EncounterSubmitButton) // Submit
+			else if (ControlID == EncounterSubmitButton) // Submit
 			{
 				if (AutoAttack || AutoFlee)
 					RedrawButtons = true;
 				AutoAttack = false;
 				AutoFlee = false;
-				if (RedrawButtons)
-					EncounterButtons();
 					
 				if (EncounterType == POLICEINSPECTION && (Ship.Cargo[FIREARMS] > 0 ||
 					Ship.Cargo[NARCOTICS] > 0 || WildStatus == 1 ||
@@ -2132,14 +2078,12 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 
 				}
 			}		
-			else if (eventP->data.ctlSelect.controlID == EncounterPlunderButton) // Plunder
+			else if (ControlID == EncounterPlunderButton) // Plunder
 			{
 				if (AutoAttack || AutoFlee)
 					RedrawButtons = true;
 				AutoAttack = false;
 				AutoFlee = false;
-				if (RedrawButtons)
-					EncounterButtons();
 					
 				if (ENCOUNTERTRADER( EncounterType ))
 					PoliceRecordScore += PLUNDERTRADERSCORE;
@@ -2149,18 +2093,16 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 				FrmGotoForm( CurForm );
 				return true;
 			}
-			else if (eventP->data.ctlSelect.controlID == EncounterInterruptButton) // Interrupt automatic attack/flight
+			else if (ControlID == EncounterInterruptButton) // Interrupt automatic attack/flight
 			{
 				if (AutoAttack || AutoFlee)
 					RedrawButtons = true;
 				AutoAttack = false;
 				AutoFlee = false;
-				if (RedrawButtons)
-					EncounterButtons();
 					
 				return true;
 			}
-			else if (eventP->data.ctlSelect.controlID == EncounterMeetButton) // Meet with Famous Captain
+			else if (ControlID == EncounterMeetButton) // Meet with Famous Captain
 			{
 				if (EncounterType == CAPTAINAHABENCOUNTER)
 				{
@@ -2268,7 +2210,7 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 					}
 				}
 			}
-			else if (eventP->data.ctlSelect.controlID == EncounterBoardButton) // Board Marie Celeste
+			else if (ControlID == EncounterBoardButton) // Board Marie Celeste
 			{
 				if (EncounterType == MARIECELESTEENCOUNTER)
 				{
@@ -2281,7 +2223,7 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 					}
 				}
 			}		
-			else if (eventP->data.ctlSelect.controlID == EncounterDrinkButton) // Drink Tonic?
+			else if (ControlID == EncounterDrinkButton) // Drink Tonic?
 			{
 				if (EncounterType == BOTTLEGOODENCOUNTER)
 				{
@@ -2308,9 +2250,6 @@ Boolean EncounterFormHandleEvent ( EventPtr eventP )
 			}
 			Travel();
 			handled = true;
-			break;
-				
-		default:
 			break;
 	}
 	

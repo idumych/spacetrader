@@ -59,6 +59,7 @@
 // *************************************************************************
 // Make button rectangular
 // *************************************************************************
+#ifdef PALM_UI
 ControlPtr RectangularButton( FormPtr frmP, int Nr )
 {
 	int objindex;
@@ -71,6 +72,8 @@ ControlPtr RectangularButton( FormPtr frmP, int Nr )
 	
 	return cp;
 }
+#endif
+
 
 
 // *************************************************************************
@@ -111,6 +114,7 @@ void SBufShortMultiples( long Count, char* Txt )
 // Setting the title of a form.
 // CW 8 required a rewrite, as FrmGetTitle now returns a const Char *
 // *************************************************************************
+#ifdef PALM_UI
 void setFormTitle( int formID, CharPtr s )
 {
 	FormPtr frm;
@@ -124,22 +128,28 @@ void setFormTitle( int formID, CharPtr s )
 	FrmCopyTitle( frm, s );
 
 }
+#endif
+
 
 
 // *************************************************************************
 // Setting the title of the current form.
 // *************************************************************************
+#ifdef PALM_UI
 void setCurrentWinTitle( CharPtr s )
 {
 	FormPtr frm = FrmGetActiveForm();
 	FrmSetTitle( frm, s );
-}		
+}
+#endif
+		
 
 
 // *************************************************************************
 // Setting the text of a label.
 // CW 8 required a rewrite, as CtlGetLabel now returns a const Char *
 // *************************************************************************
+#ifdef PALM_UI
 void setLabelText( FormPtr frm, int labelid, CharPtr s )
 {
 	int objindex;
@@ -155,11 +165,14 @@ void setLabelText( FormPtr frm, int labelid, CharPtr s )
 	FrmCopyLabel(frm, labelid, s);
 	FrmShowObject(frm, objindex);
 }
+#endif
+
 
 
 // *************************************************************************
 // Make shortcut buttons rectangular
 // *************************************************************************
+#ifdef PALM_UI
 void RectangularShortcuts( FormPtr frm, int First )
 {
 	
@@ -173,11 +186,14 @@ void RectangularShortcuts( FormPtr frm, int First )
 	RectangularButton( frm, First+3 );
 	
 }
+#endif
+
 
 
 // *************************************************************************
 // Erases a rectangle
 // *************************************************************************
+#ifdef PALM_UI
 void EraseRectangle( int x, int y, int ex, int ey )
 {
 	RectangleType a;
@@ -188,15 +204,20 @@ void EraseRectangle( int x, int y, int ex, int ey )
 	a.extent.y = ey;
 	WinEraseRectangle( &a, 0 );
 }
+#endif
+
 
 
 // *************************************************************************
 // Draws a text on the screen
 // *************************************************************************
+#ifdef PALM_UI
 void DrawChars( char* Text, int x, int y )
 {
     WinDrawChars( Text, StrLen( Text ), x, y );
 }
+#endif
+
 
 // ******
 // Debug Alerts
@@ -233,6 +254,7 @@ FrmCustomAlert(DebugAlert, a,b,c);
 // *************************************************************************
 // Draws a text centered on the screen
 // *************************************************************************
+#ifdef PALM_UI
 void DrawCharsCentered( char* Text, int y, Boolean useBold )
 {
 	FontID originalFont;
@@ -251,6 +273,8 @@ void DrawCharsCentered( char* Text, int y, Boolean useBold )
     WinDrawChars( Text, StrLen( Text ), (int)(80 - width/2), y );
     FntSetFont(originalFont);
 }
+#endif
+
 
 
 // *****************************************************************
@@ -258,6 +282,7 @@ void DrawCharsCentered( char* Text, int y, Boolean useBold )
 // line counter. If we're too far down the page, we simply don't
 // display the headline (we'll return a false if that's the case)
 // *****************************************************************
+#ifdef PALM_UI
 Boolean DisplayHeadline(char *text, int *y_coord)
 {
 	int offset=0;
@@ -300,10 +325,13 @@ Boolean DisplayHeadline(char *text, int *y_coord)
 	*y_coord += 15;
 	return true;
 }
+#endif
+
 
 // *****************************************************************
 // Utility function for displaying a page of text.
 // *****************************************************************
+#ifdef PALM_UI
 void DisplayPage(char *text, int start_y)
 {
 	int offset=0;
@@ -354,11 +382,14 @@ void DisplayPage(char *text, int start_y)
 		}
 	}
 }
+#endif
+
 
 
 // *************************************************************************
 // Return scrollbutton that is pushed
 // *************************************************************************
+#ifdef PALM_UI
 int ScrollButton( EventPtr eventP )
 {
 	ULong Ticks;
@@ -375,4 +406,6 @@ int ScrollButton( EventPtr eventP )
 	
 	return 0;
 }
+#endif
+
 

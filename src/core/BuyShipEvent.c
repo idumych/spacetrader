@@ -37,7 +37,7 @@
 // *************************************************************************
 // Create a new ship.
 // *************************************************************************
-static void CreateShip( int Index )
+void CreateShip( int Index )
 {
 	int i;
 
@@ -73,7 +73,7 @@ static void CreateShip( int Index )
 // *************************************************************************
 // Buy a new ship.
 // *************************************************************************
-static void BuyShip( int Index )
+void BuyShip( int Index )
 {
 	CreateShip( Index );
 	Credits -= ShipPrice[Index];
@@ -85,7 +85,7 @@ static void BuyShip( int Index )
 // *************************************************************************
 // Determine Ship Prices depending on tech level of current system.
 // *************************************************************************
-static void DetermineShipPrices( void )
+void DetermineShipPrices( void )
 {
 	int i;
 
@@ -119,6 +119,7 @@ void CreateFlea( void )
 	NoClaim = 0;
 }	
 
+#ifdef PALM_UI
 static void DrawBuyShipForm()
 {
 	FormPtr frmP = FrmGetActiveForm();
@@ -163,10 +164,13 @@ static void DrawBuyShipForm()
 		TribbleMessage = true;
 	}		
 }
+#endif
+
 
 // *************************************************************************
 // Handling of the events of the Buy Ship form.
 // *************************************************************************
+#ifdef PALM_UI
 Boolean BuyShipFormHandleEvent( EventPtr eventP )
 {
 	Boolean handled = false;
@@ -381,4 +385,6 @@ Boolean BuyShipFormHandleEvent( EventPtr eventP )
 	
    return handled;
 }
+#endif
+
 

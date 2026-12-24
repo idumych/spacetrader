@@ -39,6 +39,7 @@
 #endif
 
 #include "external.h"
+#include "UiHooks.h"
 //#include <scrDriver.h>
 
 #define ourMinVersion	sysMakeROMVersion(2,0,0,sysROMStageRelease,0)
@@ -58,6 +59,7 @@ static char* SWITCHGAMENAME = "SpaceTraderSwitch";
 // *************************************************************************
 // Get width of bitmap
 // *************************************************************************
+#ifdef PALM_UI
 int GetBitmapWidth( BitmapPtr BmpPtr )
 {
 	Coord W;
@@ -70,10 +72,13 @@ int GetBitmapWidth( BitmapPtr BmpPtr )
 		return W;
 	}
 }
+#endif
+
 
 // *************************************************************************
 // Get heigth of bitmap
 // *************************************************************************
+#ifdef PALM_UI
 int GetBitmapHeight( BitmapPtr BmpPtr )
 {
 	Coord H;
@@ -86,9 +91,12 @@ int GetBitmapHeight( BitmapPtr BmpPtr )
 		return H;
 	}
 }
+#endif
+
 // *************************************************************************
 // Determines if the OS supports this resolution
 // *************************************************************************
+#ifdef PALM_UI
 static Err GraphicsSupport( void )
 {
 #ifdef BPP1
@@ -159,10 +167,13 @@ static Err GraphicsSupport( void )
    	
 #endif
 }
+#endif
+
 
 /***********************************************************************
  * Resets the screen depth to default values.
  ***********************************************************************/
+#ifdef PALM_UI
 static void EndGraphicsSupport( void )
 {
 #ifndef BPP1
@@ -173,10 +184,13 @@ static void EndGraphicsSupport( void )
 
 	return;
 }
+#endif
+
 
 // *************************************************************************
 // Determines if the ROM version is compatible
 // *************************************************************************
+#ifdef PALM_UI
 Err RomVersionCompatible(DWord requiredVersion, Word launchFlags)
 {
 	DWord romVersion;
@@ -202,11 +216,14 @@ Err RomVersionCompatible(DWord requiredVersion, Word launchFlags)
 	
    	return (0);
 }
+#endif
+
 
 
 // *************************************************************************
 // Determines if the software is outdated
 // *************************************************************************
+#ifdef PALM_UI
 Err OutdatedSoftware( void )
 {
 #ifdef BETATEST				
@@ -231,6 +248,8 @@ Err OutdatedSoftware( void )
 #endif	  
    	return( 0 );
 }
+#endif
+
 
 // Fills global variables
 static void FillGlobals( SAVEGAMETYPE* sg, int State )
@@ -397,72 +416,30 @@ static void FillGlobals( SAVEGAMETYPE* sg, int State )
 }
 
 // Load game and returns true if OK
+// shortcut: the save files are SAVEGAMETYPE as this build lays it out, so they
+// don't move between architectures; give them a byte-exact format if needed.
+static const char* SaveFileName( int State )
+{
+	return State == 0 ? "Current game" : (State == 1 ? "Snapshot" : "Other game");
+}
+
 Boolean LoadGame( int State )
 {
-  	Word prefsSize;
-  	SWord prefsVersion = noPreferenceFound;
-	SAVEGAMETYPE* sg;
-	Handle sgH;
-	Boolean DontLoad = false;
-  	UInt index = 0;
-  	VoidHand RecHandle;
-  	VoidPtr RecPointer;
-	LocalID DbId;
-	DmOpenRef pmDB;
-	
-	sgH = MemHandleNew( sizeof( SAVEGAMETYPE ) );
-	sg = MemHandleLock( sgH );
+	SAVEGAMETYPE sg;
 
-	if (State == 0)
+	if (!ui_read_file( SaveFileName( State ), &sg, sizeof( sg ) ))
 	{
-	  	prefsSize = sizeof( SAVEGAMETYPE );
-  		prefsVersion = PrefGetAppPreferences ( appFileCreator, appPrefID, sg, &prefsSize, true );
-	
-		if (prefsVersion > 1)
-    		prefsVersion = noPreferenceFound;
-
-	  	if (prefsVersion == noPreferenceFound)
-  		{
-    		CurForm = MainForm;
-    		DontLoad = true;
-	  	}
-    }
-    else
-    {
-		DbId = DmFindDatabase( 0, (State == 1 ? SAVEGAMENAME : SWITCHGAMENAME ) );
-		if (DbId == 0)
-	  	{
-	  		if (State == 1)
-		  		FrmAlert( CannotLoadAlert );
-			MemPtrUnlock( sg );
-			MemHandleFree( sgH );
-			return false;
+		if (State == 0)
+		{
+			CurForm = MainForm;
+			return true;
 		}
-	   	pmDB = DmOpenDatabase( 0, DbId, dmModeReadWrite );
-	  	RecHandle = DmGetRecord( pmDB, 0 );
-	  	if (RecHandle == NULL)
-	  	{
-	  		if (State == 1)
-		  		FrmAlert( CannotLoadAlert );
-	  		DmReleaseRecord( pmDB, 0, true );
-			DmCloseDatabase( pmDB );
-			MemPtrUnlock( sg );
-			MemHandleFree( sgH );
-			return false;
-	  	}
-  		RecPointer = MemHandleLock( RecHandle );
-		MemMove( sg, RecPointer, sizeof( SAVEGAMETYPE ) );
-	  	MemHandleUnlock( RecHandle );
-  		DmReleaseRecord( pmDB, 0, true );
-		DmCloseDatabase( pmDB );
-    }
-		
-	if (!DontLoad)
-		FillGlobals( sg, State );
-	
-	MemPtrUnlock( sg );
-	MemHandleFree( sgH );
-	
+		if (State == 1)
+			FrmAlert( CannotLoadAlert );
+		return false;
+	}
+
+	FillGlobals( &sg, State );
 	return true;
 }
 
@@ -470,16 +447,25 @@ Boolean LoadGame( int State )
 // *************************************************************************
 // Get the current application's preferences.
 // *************************************************************************
-static Err AppStart(void)
+// Load the game saved on quit and show its screen (AppStart and the end of
+// MerchantPilotMain in the original)
+void GameStart( void )
 {
-   	FtrGet( sysFtrCreator, sysFtrNumROMVersion, &romVersion );
-
 	LoadGame( 0 );
 
 	ChanceOfVeryRareEncounter = CHANCEOFVERYRAREENCOUNTER;
 	ChanceOfTradeInOrbit = CHANCEOFTRADEINORBIT;
 
-   	return 0;
+	if (IdentifyStartup)
+		FrmCustomAlert( IdentifyStartupAlert, NameCommander, "", "" );
+
+	FrmGotoForm( CurForm );
+}
+
+// Save the game for the next start (AppStop)
+void GameStop( void )
+{
+	SaveGame( 0 );
 }
 
 
@@ -568,18 +554,10 @@ void UnpackBooleans(Byte val, Boolean *a, Boolean *b, Boolean *c, Boolean *d,
 Boolean SaveGame( int State )
 {
 	int i;
-	SAVEGAMETYPE* sg;
-	Handle sgH;
-  	Err err;
-  	VoidHand RecHandle;
-	LocalID DbId;
-	UInt index = 0;
-	VoidPtr p;
-	DmOpenRef pmDB;
-	Word theAttrs;
-	
-	sgH = MemHandleNew( sizeof( SAVEGAMETYPE ) );
-	sg = MemHandleLock( sgH );
+	SAVEGAMETYPE sgBuffer;
+	SAVEGAMETYPE* sg = &sgBuffer;
+
+	MemSet( sg, sizeof( SAVEGAMETYPE ), 0 );
 
 	sg->Credits = Credits;
 	sg->Debt = Debt;
@@ -667,88 +645,37 @@ Boolean SaveGame( int State )
 	sg->Shortcut4 = Shortcut4;
 	sg->RectangularButtonsOn = RectangularButtonsOn;
 
-	if (State == 0)
-		PrefSetAppPreferences( appFileCreator, appPrefID, appPrefVersionNum, 
-			sg, sizeof( SAVEGAMETYPE ), true );
-	else 
+	if (State == 2 && !LoadGame( 2 ))
+		NameCommander[0] = '\0';
+
+	if (!ui_write_file( SaveFileName( State ), sg, sizeof( SAVEGAMETYPE ) ))
 	{
+		if (State != 0)
+			FrmAlert( (State == 1 ? CannotSaveAlert : CannotSwitchAlert ) );
 		if (State == 2)
-		{
-			if (!LoadGame( 2 ))
-				NameCommander[0] = '\0';
-		}
-		
-		DbId = DmFindDatabase( 0, (State == 1 ? SAVEGAMENAME : SWITCHGAMENAME ) );
-		if (DbId == 0)
-		{
-		   	err = DmCreateDatabase( 0, (State == 1 ? SAVEGAMENAME : SWITCHGAMENAME ), appFileCreator, 'Data', false );
-	      	if (err != errNone)
-	      	{
-	      		FrmAlert( (State == 1 ? CannotSaveAlert : CannotSwitchAlert ) );
-	      		if (State == 2)
-	      			FillGlobals( sg, State );
-				MemPtrUnlock( sg );
-				MemHandleFree( sgH );
-	      		return false;
-	      	}
-			DbId = DmFindDatabase( 0, (State == 1 ? SAVEGAMENAME : SWITCHGAMENAME ) );
-			if (DbId == 0)
-			{
-	      		FrmAlert( (State == 1 ? CannotSaveAlert : CannotSwitchAlert ) );
-	      		if (State == 2)
-	      			FillGlobals( sg, State ); // Restore previous setting
-				MemPtrUnlock( sg );
-				MemHandleFree( sgH );
-				return false;
-			}
-			
-		   	pmDB = DmOpenDatabase( 0, DbId, dmModeReadWrite );
-		   	RecHandle = DmNewRecord( pmDB, &index, sizeof( SAVEGAMETYPE ) );
-		    DmWrite( MemHandleLock( RecHandle ), 0, sg, sizeof( SAVEGAMETYPE ) );
-		    MemHandleUnlock( RecHandle );
-		}
-		else
-		{
-		   	pmDB = DmOpenDatabase( 0, DbId, dmModeReadWrite );
-		   	p = MemHandleLock( DmGetRecord( pmDB, 0 ) );
-		    DmWrite( p, 0, sg, sizeof( SAVEGAMETYPE ) );
-		    MemPtrUnlock( p );
-		}
-
-	    DmReleaseRecord( pmDB, 0, true );
-
-		// Get the attributes for our database
-		DmDatabaseInfo( 0, DbId, NULL, &theAttrs, NULL, NULL,
-			NULL, NULL, NULL, NULL, NULL, NULL, NULL);
-	
-		// Set the backup flag
-		theAttrs |= dmHdrAttrBackup;
-	
-		// Set the attributes
-		DmSetDatabaseInfo( 0, DbId, NULL, &theAttrs, NULL, NULL,
-			NULL, NULL, NULL, NULL, NULL, NULL, NULL);
-
-		DmCloseDatabase( pmDB );
+			FillGlobals( sg, State ); // Restore previous setting
+		return false;
 	}
 
-	MemPtrUnlock( sg );
-	MemHandleFree( sgH );
-	
 	return true;
 }
 
 // *************************************************************************
 // Save the current state of the application.
 // *************************************************************************
+#ifdef PALM_UI
 static void AppStop(void)
 {
 	SaveGame( 0 );
 	FrmCloseAllForms();
 }
+#endif
+
 
 // *************************************************************************
 // This routine is the event loop for the application. 
 // ************************************************************************* 
+#ifdef PALM_UI
 static void AppEventLoop(void)
 {
 	Word error;
@@ -789,10 +716,13 @@ static void AppEventLoop(void)
 
 	} while (event.eType != appStopEvent);
 }
+#endif
+
 
 // *************************************************************************
 // This routine is the event handler for the Start screen.
 // *************************************************************************
+#ifdef PALM_UI
 Boolean MainFormHandleEvent(EventPtr eventP)
 {
     Boolean handled = false;
@@ -823,11 +753,14 @@ Boolean MainFormHandleEvent(EventPtr eventP)
 	
 	return handled;
 }
+#endif
+
 
 
 // *************************************************************************
 // Handling of the events of several forms.
 // *************************************************************************
+#ifdef PALM_UI
 Boolean DefaultFormHandleEvent(EventPtr eventP)
 {
     Boolean handled = false;
@@ -847,11 +780,14 @@ Boolean DefaultFormHandleEvent(EventPtr eventP)
 	
 	return handled;
 }
+#endif
+
 
 
 // *************************************************************************
 // This is the main application.
 // *************************************************************************
+#ifdef PALM_UI
 long MerchantPilotMain( Word cmd, Ptr cmdPBP, Word launchFlags )
 {
 	Err error;
@@ -979,11 +915,16 @@ long MerchantPilotMain( Word cmd, Ptr cmdPBP, Word launchFlags )
 	EndGraphicsSupport();
 	return 0;
 }
+#endif
+
 
 // *************************************************************************
 // This is the main entry point for the application.
 // *************************************************************************
+#ifdef PALM_UI
 DWord PilotMain( Word cmd, Ptr cmdPBP, Word launchFlags)
 {
     return MerchantPilotMain(cmd, cmdPBP, launchFlags);
 }
+#endif
+

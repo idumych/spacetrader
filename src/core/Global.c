@@ -488,7 +488,8 @@ Byte Wormhole[MAXWORMHOLE]; // Systems which have a wormhole
 // Quest descriptions have been moved into the Resources.
 // This makes them marginally easier to edit, as well as moves them out
 // of the heap during runtime. SjG
-const SPECIALEVENT SpecialEvent[MAXSPECIALEVENT] =
+// Not const: StartNewGame turns off the alien artifact by setting its Occurrence
+SPECIALEVENT SpecialEvent[MAXSPECIALEVENT] =
 {
 	{ "Dragonfly Destroyed",	QuestDragonflyDestroyedString,		0, 0, true },
 	{ "Weird Ship",				QuestWeirdShipString,				0, 0, true },

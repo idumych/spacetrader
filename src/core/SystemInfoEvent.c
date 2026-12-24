@@ -39,6 +39,7 @@ static int NewsEvents[MAXSPECIALNEWSEVENTS];
 // *************************************************************************
 // Draw one mercenary
 // *************************************************************************
+#ifdef PALM_UI
 static void DrawMercenary( int Index, int y )
 {
 	int j, d;
@@ -72,6 +73,8 @@ static void DrawMercenary( int Index, int y )
 	StrCat( SBuf, SBuf2 );
 	DrawChars( SBuf, 80, y + 26 );
 }
+#endif
+
 
 // *************************************************************************
 // Return available crew quarters
@@ -109,6 +112,7 @@ static int GetForHire( void )
 // *************************************************************************
 // Drawing the Personnel Roster screen
 // *************************************************************************
+#ifdef PALM_UI
 static void DrawPersonnelRoster( void )
 {
 	FormPtr frmP;
@@ -181,6 +185,8 @@ static void DrawPersonnelRoster( void )
 
 	DisplayTradeCredits();
 }
+#endif
+
 
 
 // *************************************************************************
@@ -250,7 +256,7 @@ Boolean isNewsEvent(int eventFlag)
 }
 
 
-static void DrawSystemInformationForm()
+void DrawSystemInformationForm()
 {
     FormPtr frmP;
     int OpenQ = OpenQuests();
@@ -325,6 +331,7 @@ static void DrawSystemInformationForm()
 // *************************************************************************
 // Handling of events on the System Information screen
 // *************************************************************************
+#ifdef PALM_UI
 Boolean SystemInformationFormHandleEvent(EventPtr eventP)
 {
     Boolean handled = false;
@@ -425,8 +432,11 @@ Boolean SystemInformationFormHandleEvent(EventPtr eventP)
 	
 	return handled;
 }
+#endif
 
 
+
+#ifdef PALM_UI
 static void DrawNewspaperForm()
 {
     FormPtr frmP;
@@ -795,8 +805,11 @@ static void DrawNewspaperForm()
 	
 
 }
+#endif
+
 
 // Show the newspaper screen
+#ifdef PALM_UI
 Boolean NewspaperFormHandleEvent(EventPtr eventP)
 {
     Boolean handled = false;
@@ -826,11 +839,14 @@ Boolean NewspaperFormHandleEvent(EventPtr eventP)
 	
 	return handled;
 }
+#endif
+
 
 
 // *****************************************************************
 // Handling of the events of the Personnel Roster form
 // *****************************************************************
+#ifdef PALM_UI
 Boolean PersonnelRosterFormHandleEvent( EventPtr eventP )
 {
     Boolean handled = false;
@@ -915,3 +931,5 @@ Boolean PersonnelRosterFormHandleEvent( EventPtr eventP )
 	
 	return handled;
 }
+#endif
+

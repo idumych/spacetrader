@@ -37,7 +37,7 @@
 // *************************************************************************
 // Maximum loan
 // *************************************************************************
-static long MaxLoan( void )
+long MaxLoan( void )
 {
 	return (PoliceRecordScore >= CLEANSCORE ? 
 		min( 25000L, max( 1000L, ((CurrentWorth() / 10L) / 500L) * 500L ) ) : 500L);
@@ -47,7 +47,7 @@ static long MaxLoan( void )
 // *************************************************************************
 // Lending money
 // *************************************************************************
-static void GetLoan( long Loan )
+void GetLoan( long Loan )
 {
 	long Amount;
 	
@@ -60,7 +60,7 @@ static void GetLoan( long Loan )
 // *************************************************************************
 // Paying back
 // *************************************************************************
-static void PayBack( long Cash )
+void PayBack( long Cash )
 {
 	long Amount;
 	
@@ -73,6 +73,7 @@ static void PayBack( long Cash )
 // *************************************************************************
 // Show the Bank screen
 // *************************************************************************
+#ifdef PALM_UI
 static void ShowBank( void )
    {
 	FormPtr frmP;
@@ -127,10 +128,13 @@ static void ShowBank( void )
 	
 	DisplayTradeCredits();
    }
+#endif
+
 
 // *************************************************************************
 // Handling of events on the Bank screen
 // *************************************************************************
+#ifdef PALM_UI
 Boolean BankFormHandleEvent(EventPtr eventP)
 {
     Boolean handled = false;
@@ -248,4 +252,6 @@ Boolean BankFormHandleEvent(EventPtr eventP)
 	
 	return handled;
 }
+#endif
+
 

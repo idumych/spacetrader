@@ -51,6 +51,7 @@
 // *************************************************************************
 // Let the commander indicate how much he wants to spend on repairs
 // *************************************************************************
+#ifdef PALM_UI
 static int GetAmountForRepairs( void )
 {
 	FormPtr frm;
@@ -77,11 +78,14 @@ static int GetAmountForRepairs( void )
 		return( 0 );
 	
 	return( Amount );
-}	
+}
+#endif
+	
 
 // *************************************************************************
 // Let the commander indicate how much he wants to spend on fuel
 // *************************************************************************
+#ifdef PALM_UI
 static int GetAmountForFuel( void )
 {
 	FormPtr frm;
@@ -108,7 +112,9 @@ static int GetAmountForFuel( void )
 		return( 0 );
 	
 	return( Amount );
-}	
+}
+#endif
+	
 
 
 // *************************************************************************
@@ -126,6 +132,7 @@ long GetHullStrength(void)
 // Display the Ship Yard form.
 // Modified by SRA 04/19/01 - DisplayTradeCredits if Enabled
 // *************************************************************************
+#ifdef PALM_UI
 static void ShowShipYard( void )
 {
     FormPtr frmP;
@@ -237,6 +244,8 @@ static void ShowShipYard( void )
     
 
 }
+#endif
+
 // *************************************************************************
 // Repair Ship for Amount credits
 // *************************************************************************
@@ -261,6 +270,7 @@ void BuyRepairs( int Amount )
 // *************************************************************************
 // Ship Yard Form Event Handler.
 // *************************************************************************
+#ifdef PALM_UI
 Boolean ShipYardFormHandleEvent( EventPtr eventP )
 {
     Boolean handled = false;
@@ -328,3 +338,4 @@ Boolean ShipYardFormHandleEvent( EventPtr eventP )
 	
 	return handled;
 }
+#endif

@@ -138,6 +138,8 @@ extern int GetRandomTradeableItem (SHIP *_sh, Byte _Operation);
 
 // Encounter.c
 extern Boolean EncounterFormHandleEvent( EventPtr _eventP );
+extern Boolean EncounterAction( int _ControlID );
+extern void DrawEncounterForm( void );
 extern long TotalWeapons( SHIP* _Sh, int _minWeapon, int _maxWeapon );        				// used in Traveler also
 extern void ShowShip( SHIP* _Sh, int _offset, Boolean _commandersShip );
 extern void EscapeWithPod();												// used in IncDays for Reactor meltdown
@@ -182,9 +184,22 @@ extern void replaceNewsEvent(int _originalEventFlag, int _replacementEventFlag);
 extern int latestNewsEvent();
 
 // Merchant
-Boolean Savegame( int State ); 
+Boolean SaveGame( int State );
+void GameStart( void );
+void GameStop( void );
+
+// Made public for the front end
+long MaxLoan( void );
+void GetLoan( long _Loan );
+void PayBack( long _Cash );
+void CreateShip( int _Index );
+void BuyShip( int _Index );
+void DetermineShipPrices( void );
+void LoadHighScores( void );
+void DeterminePrices( Byte _SystemID );
+void DrawSystemInformationForm( void );
 Boolean LoadGame( int State );
-GetBitmapWidth( BitmapPtr BmpPtr );
+int GetBitmapWidth( BitmapPtr BmpPtr );
 int GetBitmapHeight( BitmapPtr BmpPtr );
 
 // Form Event Handlers 
@@ -202,6 +217,7 @@ extern Boolean SellEquipmentFormHandleEvent( EventPtr _eventP );
 extern Boolean ShiptypeInfoFormHandleEvent( EventPtr _eventP );
 extern Boolean PersonnelRosterFormHandleEvent( EventPtr _eventP );
 extern Boolean SpecialEventFormHandleEvent( EventPtr _eventP );
+extern Boolean SpecialEventAction( int _ControlID );
 extern Boolean CommanderStatusFormHandleEvent( EventPtr _eventP );
 extern Boolean BankFormHandleEvent( EventPtr _eventP );
 extern Boolean CurrentShipFormHandleEvent( EventPtr _eventP );

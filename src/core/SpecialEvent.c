@@ -37,6 +37,7 @@
 // *************************************************************************
 #include "external.h"
 
+#ifdef PALM_UI
 static void DrawSpecialEventForm()
 {
     FormPtr frmP;
@@ -61,23 +62,24 @@ static void DrawSpecialEventForm()
 	SysCopyStringResource(theText, SpecialEvent[CURSYSTEM.Special].QuestStringID);
 	DisplayPage(theText, 18);
 }
+#endif
 
-Boolean SpecialEventFormHandleEvent( EventPtr eventP )
+
+// *************************************************************************
+// A button on the Special Event screen (the ctlSelectEvent of the original's
+// SpecialEventFormHandleEvent)
+// *************************************************************************
+Boolean SpecialEventAction( int ControlID )
 {
     Boolean handled = false;
 	int i, FirstEmptySlot;
 
-	switch (eventP->eType) 
+	// The original's switch on the event type, kept for its breaks
+	switch (1) 
 	{
-		case frmOpenEvent:
-		case frmUpdateEvent:
-			DrawSpecialEventForm();
-			handled = true;
-			break;
-
 		// Special event
-		case ctlSelectEvent:
-			if (eventP->data.ctlSelect.controlID != SpecialEventNoButton)
+		case 1:
+			if (ControlID != SpecialEventNoButton)
 			{
 				if (ToSpend() < SpecialEvent[CURSYSTEM.Special].Price)
 				{

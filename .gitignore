@@ -1,0 +1,10 @@
+/SpaceTrader
+obj/
+dist/
+*.deb
+*.hpkg
+*.AppImage
+.cosmoe/
+.haiku-headers/
+.vos-sdk/
+__pycache__/

@@ -70,6 +70,7 @@
 // *************************************************************************
 
 #include "external.h"
+#include "UiHooks.h"
 
 static char QtyBuf[MAXTRADEITEM][4];  // This variable cannot be moved without
 									  // Doing dynamic memory allocation to a 
@@ -80,6 +81,7 @@ static char QtyBuf[MAXTRADEITEM][4];  // This variable cannot be moved without
 // Let the commander indicate how many he wants to sell or dump
 // Operation is SELLCARGO or DUMPCARGO
 // *************************************************************************
+#ifdef PALM_UI
 static int GetAmountToSell( int Index, Byte Operation  )
 {
 	FormPtr frm;
@@ -190,7 +192,9 @@ static int GetAmountToSell( int Index, Byte Operation  )
 		return( 0 );
 	
 	return( Amount );
-}	
+}
+#endif
+	
 
 // *************************************************************************
 // Determines if a given ship is carrying items that can be bought or sold
@@ -296,6 +300,7 @@ int GetRandomTradeableItem (SHIP *sh, Byte Operation)
 // *************************************************************************
 // Let the commander indicate how many he wants to buy
 // *************************************************************************
+#ifdef PALM_UI
 int GetAmountToBuy( int Index )       // used in Traveler.c also
 {
 	FormPtr frm;
@@ -352,13 +357,16 @@ int GetAmountToBuy( int Index )       // used in Traveler.c also
 		return( 0 );
 	
 	return( Amount );
-}	
+}
+#endif
+	
 
 
 // *************************************************************************
 // Display quantity on trade screen button
 // Cannot be moved without moving all functions that use QtyBuf to same file
 // *************************************************************************
+#ifdef PALM_UI
 void DisplayTradeQuantity( int Line, int Qty, int FirstQtyButton )
 {
 	int objindex;
@@ -371,7 +379,10 @@ void DisplayTradeQuantity( int Line, int Qty, int FirstQtyButton )
 	StrIToA(QtyBuf[Line], Qty );
 	CtlSetLabel( cp, QtyBuf[Line] );
 }
+#endif
 
+
+#ifdef PALM_UI
 static void DrawPlunderForm()
 {
     FormPtr frmP = FrmGetActiveForm();
@@ -395,11 +406,14 @@ static void DrawPlunderForm()
 	}
 	DisplayPlunderCargoBays();
 }
+#endif
+
 
 // *************************************************************************
 // Handling the plundering of a trader.
 // Cannot be moved without moving all functions that use QtyBuf to same file
 // *************************************************************************
+#ifdef PALM_UI
 Boolean PlunderFormHandleEvent( EventPtr eventP )
 {
     Boolean handled = false;
@@ -460,8 +474,11 @@ Boolean PlunderFormHandleEvent( EventPtr eventP )
 	
 	return handled;
 }
+#endif
 
 
+
+#ifdef PALM_UI
 static void DrawBuyCargoForm()
 {
     FormPtr frmP = FrmGetActiveForm();
@@ -509,11 +526,14 @@ static void DrawBuyCargoForm()
 	DisplayTradeCredits();
 
 }
+#endif
+
 
 // *************************************************************************
 // Handling the events of the Buy Cargo form.
 // Cannot be moved without moving all functions that use QtyBuf to same file
 // *************************************************************************
+#ifdef PALM_UI
 Boolean BuyCargoFormHandleEvent(EventPtr eventP)
 {
     Boolean handled = false;
@@ -547,7 +567,10 @@ Boolean BuyCargoFormHandleEvent(EventPtr eventP)
 	
 	return handled;
 }
+#endif
 
+
+#ifdef PALM_UI
 static void DrawSellCargoForm()
 {
     FormPtr frmP = FrmGetActiveForm();
@@ -608,11 +631,14 @@ static void DrawSellCargoForm()
 	DisplayTradeCargoBays();
 	DisplayTradeCredits();
 }
+#endif
+
 
 // *************************************************************************
 // Handling the events of the Sell Cargo form.
 // Cannot be moved without moving all functions that use QtyBuf to same file
 // *************************************************************************
+#ifdef PALM_UI
 Boolean SellCargoFormHandleEvent( EventPtr eventP )
 {
     Boolean handled = false;
@@ -674,11 +700,14 @@ Boolean SellCargoFormHandleEvent( EventPtr eventP )
 	
 	return handled;
 }
+#endif
+
 
 
 // *************************************************************************
 // Show contents of Dump cargo form.
 // *************************************************************************
+#ifdef PALM_UI
 void ShowDumpCargo( void )
 {
     FormPtr frmP = FrmGetActiveForm();
@@ -708,11 +737,14 @@ void ShowDumpCargo( void )
 
 	DisplayPlunderCargoBays();
 }
+#endif
+
 
 // *************************************************************************
 // Handling the events of the Discard Cargo form.
 // Cannot be moved without moving all functions that use QtyBuf to same file
 // *************************************************************************
+#ifdef PALM_UI
 Boolean DiscardCargoFormHandleEvent( EventPtr eventP )
 {
     Boolean handled = false;
@@ -778,6 +810,8 @@ Boolean DiscardCargoFormHandleEvent( EventPtr eventP )
 	}
 	return handled;
 }
+#endif
+
 
 
 // *************************************************************************
@@ -804,15 +838,13 @@ void PlunderCargo( int Index, int Amount )
 	
 	Ship.Cargo[Index] += ToPlunder;
 	Opponent.Cargo[Index] -= ToPlunder;
-	
-	DisplayTradeQuantity( Index, Opponent.Cargo[Index], PlunderQty0Button );
-	DisplayPlunderCargoBays();
 }
 
 
 // *************************************************************************
 // Let the commander indicate how many he wants to plunder
 // *************************************************************************
+#ifdef PALM_UI
 int GetAmountToPlunder( int Index )
 {
 	FormPtr frm;
@@ -849,7 +881,9 @@ int GetAmountToPlunder( int Index )
 		return( 0 );
 	
 	return( Amount );
-}	
+}
+#endif
+	
 
 
 // *************************************************************************
@@ -891,13 +925,6 @@ void BuyCargo( int Index, int Amount, Boolean DisplayInfo )
 	Credits -= ToBuy * BuyPrice[Index];
 	BuyingPrice[Index] += ToBuy * BuyPrice[Index];
 	CURSYSTEM.Qty[Index] -= ToBuy;
-	
-	if (DisplayInfo)
-	{
-		DisplayTradeQuantity( Index, CURSYSTEM.Qty[Index], BuyCargoQty0Button );
-		DisplayTradeCargoBays();
-		DisplayTradeCredits();
-	}
 }
 
 
@@ -958,26 +985,6 @@ void SellCargo( int Index, int Amount, Byte Operation )
 			addNewsEvent(CAUGHTLITTERING);
 		}
 	}
-	
-	if (Operation == SELLCARGO || Operation == DUMPCARGO)
-	{
-		// DisplayTradeQuantity( Index, Ship.Cargo[Index],	SellCargoQty0Button );
-
-		if (SellPrice[Index] > 0)
-			DisplayTradeQuantity( Index, Ship.Cargo[Index], SellCargoQty0Button );
-		else
-		{
-			StrIToA( SBuf, Ship.Cargo[Index] );
-			DrawChars( SBuf, 11-((StrLen( SBuf )*5)>>1), 17+Index*13 );
-		}
-		DisplayTradeCargoBays();
-		DisplayTradeCredits();
-	}
-	else
-	{
-		DisplayTradeQuantity( Index, Ship.Cargo[Index],	DumpCargoQty0Button );
-		DisplayPlunderCargoBays();
-	}
 }
 
 
@@ -985,6 +992,7 @@ void SellCargo( int Index, int Amount, Byte Operation )
 // Display the name of a trade item on the sell cargo screen
 // Operation is either SELLCARGO, DUMPCARGO, or JETTISONCARGO
 // *************************************************************************
+#ifdef PALM_UI
 void DisplayTradeItemName( int i, Byte Operation )
 {
 	if (Ship.Cargo[i] > 0 && SellPrice[i] > BuyingPrice[i] / Ship.Cargo[i] &&
@@ -1008,6 +1016,8 @@ void DisplayTradeItemName( int i, Byte Operation )
 	}
 	FntSetFont( stdFont );
 }
+#endif
+
 	
 
 // *************************************************************************
@@ -1050,6 +1060,7 @@ int FilledCargoBays( void )
 // *************************************************************************
 // Display cargo bays on plunder screen
 // *************************************************************************
+#ifdef PALM_UI
 void DisplayPlunderCargoBays( void )
 {
 	EraseRectangle( 118, 32, 155, 39 );
@@ -1058,6 +1069,8 @@ void DisplayPlunderCargoBays( void )
 	FntSetFont( stdFont );
 	DrawChars( SBuf, 118, 32 );
 }
+#endif
+
 
 
 // *************************************************************************
@@ -1099,8 +1112,6 @@ void BuyItem( char Slots, int* Item, long Price, char* Name, int ItemIndex )
 		}
 					
 		FrmDeleteForm( frmP );
-
-		DisplayTradeCredits();
 	}
 }
 
@@ -1125,6 +1136,7 @@ long BaseSellPrice( int Index, long Price )
 // *************************************************************************
 // Drawing the Sell Equipment screen.
 // *************************************************************************
+#ifdef PALM_UI
 void DrawSellEquipment( void )
 {
 	FormPtr frmP;
@@ -1219,6 +1231,8 @@ void DrawSellEquipment( void )
 
 	DisplayTradeCredits();
 }
+#endif
+
 
 
 // *************************************************************************
@@ -1236,6 +1250,7 @@ void SBufBays( void )
 // *************************************************************************
 // Display cargo bays on trade screen
 // *************************************************************************
+#ifdef PALM_UI
 void DisplayTradeCargoBays( void )
 {
 	EraseRectangle( 0, 150, 62, 9 );
@@ -1247,11 +1262,14 @@ void DisplayTradeCargoBays( void )
 	FntSetFont( stdFont );
 	DrawChars( SBuf2, 0, 150 );
 }
+#endif
+
 
 
 // *************************************************************************
 // Display credits on trade screen
 // *************************************************************************
+#ifdef PALM_UI
 void DisplayTradeCredits( void )
 {
 	int j;
@@ -1267,10 +1285,13 @@ void DisplayTradeCredits( void )
 	FntSetFont( stdFont );
 	DrawChars( SBuf2, 81 + j*5, 150 );
 }
+#endif
+
 
 // *************************************************************************
 // Display credits on Dump (or Plunder?) screen
 // *************************************************************************
+#ifdef PALM_UI
 void DisplayDumpCredits( void )
 {
 	int j;
@@ -1284,3 +1305,5 @@ void DisplayDumpCredits( void )
 	FntSetFont( stdFont );
 	DrawChars( SBuf, 118, 64 );
 }
+#endif
+

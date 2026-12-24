@@ -86,6 +86,7 @@
 // *************************************************************************
 
 #include "external.h"
+#include "UiHooks.h"
 
 static char* HIGHSCORENAME = "SpaceTraderDB";
 
@@ -216,72 +217,18 @@ static void InitHighScores (void)
 // Database handling routines for reading the high scores.
 // 04/18/01 - Modified MemMove function usage to use sizeof structure * Max 
 // *************************************************************************
-static DmOpenRef OpenDatabase( void )
+void LoadHighScores( void )
 {
-  	UInt index = 0;
-  	VoidHand RecHandle;
-  	VoidPtr RecPointer;
-  	DmOpenRef pmDB;
-	LocalID DbId;
-
-	DbId = DmFindDatabase( 0, HIGHSCORENAME );
-	if (DbId == 0)
-	{
-	   	if (DmCreateDatabase( 0, HIGHSCORENAME, appFileCreator, 'Data', false ) != errNone)
-      		return 0;
-		DbId = DmFindDatabase( 0, HIGHSCORENAME );
-		if (DbId == 0)
-			return 0;
-
-	   	InitHighScores();
-    	
-	   	pmDB = DmOpenDatabase( 0, DbId, dmModeReadWrite );
-   		RecHandle = DmNewRecord( pmDB, &index, sizeof(HIGHSCORE) * MAXHIGHSCORE);
-    	DmWrite( MemHandleLock( RecHandle ), 0, &Hscores, sizeof( HIGHSCORE ) * MAXHIGHSCORE );
-	    MemHandleUnlock( RecHandle );
-   		DmReleaseRecord( pmDB, index, true );
-   		
-   		return pmDB;
-	}
-				
-   	pmDB = DmOpenDatabase( 0, DbId, dmModeReadWrite );
-
-	// Load a saved game status.
-  	RecHandle = DmGetRecord( pmDB, 0 );
-  	RecPointer = MemHandleLock( RecHandle );
-	MemMove( &Hscores, RecPointer, sizeof( HIGHSCORE ) * MAXHIGHSCORE);
-  	MemHandleUnlock( RecHandle );
-  	DmReleaseRecord( pmDB, 0, true );
-
-  	return pmDB;
+	if (!ui_read_file( "High scores", Hscores, sizeof( HIGHSCORE ) * MAXHIGHSCORE ))
+		InitHighScores();
 }
 
 // *************************************************************************
 // Save game status information.
-// 04/18/01 - Modified DmWrite function usage to use sizeof structure * Max 
 // *************************************************************************
-static void SaveStatus( DmOpenRef pmDB )
+static void SaveHighScores( void )
 {
-	Word theAttrs;
-	LocalID DbId;
-    VoidPtr p = MemHandleLock( DmGetRecord( pmDB, 0 ) );
-
-    DmWrite( p, 0, &Hscores, sizeof( HIGHSCORE ) * MAXHIGHSCORE);
-    MemPtrUnlock( p );
-    DmReleaseRecord( pmDB, 0, true );
-
-	DmOpenDatabaseInfo( pmDB, &DbId, NULL, NULL, NULL, NULL );
-
-	// Get the attributes for our database
-	DmDatabaseInfo( 0, DbId, NULL, &theAttrs, NULL, NULL,
-		NULL, NULL, NULL, NULL, NULL, NULL, NULL);
-	
-	// Set the backup flag
-	theAttrs |= dmHdrAttrBackup;
-	
-	// Set the attributes
-	DmSetDatabaseInfo( 0, DbId, NULL, &theAttrs, NULL, NULL,
-		NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+	ui_write_file( "High scores", Hscores, sizeof( HIGHSCORE ) * MAXHIGHSCORE );
 }
 
 
@@ -294,9 +241,8 @@ static void EndOfGame( char EndStatus )
 	Boolean Scored;
 	long a, b;
 	FormPtr frmP;
-	DmOpenRef pmDB;
 
-	pmDB = OpenDatabase();
+	LoadHighScores();
 
 	Scored = false;
 	i = 0;
@@ -329,14 +275,12 @@ static void EndOfGame( char EndStatus )
 			Scored = true;
 			
 			if (!GameLoaded)
-				SaveStatus( pmDB );
+				SaveHighScores();
 			break;
 		}
 
 		++i;
 	}
-
-	DmCloseDatabase( pmDB );
 
 	frmP = FrmInitForm( FinalScoreForm );
 
@@ -428,7 +372,7 @@ static void InitializeTradeitems( const int Index )
 // *************************************************************************
 // Determine prices in specified system (changed from Current System) SjG
 // *************************************************************************
-static void DeterminePrices( Byte SystemID )
+void DeterminePrices( Byte SystemID )
 {
 	int i;
 	
@@ -598,6 +542,7 @@ void DoWarp( Boolean viaSingularity )
 // *************************************************************************
 // Show the target system form
 // *************************************************************************
+#ifdef PALM_UI
 static void ShowExecuteWarp( void )
 {
 	FormPtr frmP;
@@ -671,10 +616,13 @@ static void ShowExecuteWarp( void )
 
 	FrmDrawForm ( frmP);
 }
+#endif
+
 
 // *************************************************************************
 // Draws the list of skill points on the New Commander screen
 // *************************************************************************
+#ifdef PALM_UI
 static void NewCommanderDrawSkills( void )
    {
    int Remaining;
@@ -708,6 +656,8 @@ static void NewCommanderDrawSkills( void )
    StrCat( SBuf, " " );
    DrawChars( SBuf, 78, 58 );
    }
+#endif
+
 
 // *************************************************************************
 // Status of solar systems may change over time. Used on Arrival to a System
@@ -761,6 +711,7 @@ static int NextSystemWithinRange( int Current, Boolean Back )
 // *************************************************************************
 // Show the average prices list
 // *************************************************************************
+#ifdef PALM_UI
 static void ShowAveragePrices( void )
 {
     FormPtr frmP;
@@ -838,6 +789,8 @@ static void ShowAveragePrices( void )
 		}
 	}			
 }
+#endif
+
 
 
 // *************************************************************************
@@ -1246,10 +1199,8 @@ void ViewHighScores( void )
 	FormPtr frm;
 	int i;
 	long Percentage;
-	DmOpenRef pmDB;
 
-	pmDB = OpenDatabase();
-  	DmCloseDatabase( pmDB );
+	LoadHighScores();
 
 	frm = FrmInitForm( HighScoresForm );
 	
@@ -1307,17 +1258,11 @@ void ViewHighScores( void )
 // *************************************************************************
 void ClearHighScores( void )
 {
-	int d;
-	DmOpenRef pmDB;
-	
-	d = FrmAlert( ClearTableAlert );
-	if (d == ClearTableYes)
+	if (FrmAlert( ClearTableAlert ) == ClearTableYes)
 	{
-		pmDB = OpenDatabase();
 		InitHighScores();
-		SaveStatus( pmDB );
-    	DmCloseDatabase( pmDB );
-    }
+		SaveHighScores();
+	}
 }
 
 // *************************************************************************
@@ -1330,11 +1275,6 @@ Boolean StartNewGame( void )
 
 	if (NameCommander[0] == '\0')
 		StrCopy( NameCommander, "Shelby" );
-
-	EraseRectangle( 0, 0, 160, 160 );
-
-	FntSetFont( stdFont );
-	DrawChars( "Creating Galaxy...", 44, 76 );
 
 	// Initialize Galaxy
 	i = 0;
@@ -1690,8 +1630,6 @@ Boolean StartNewGame( void )
 	Ship.Fuel = GetFuelTanks();
 	Ship.Hull = Shiptype[Ship.Type].HullStrength;
 	Ship.Tribbles = 0;
-
-	EraseRectangle( 0, 0, 160, 160 );
 
 	CurForm = NewCommanderForm;
 	FrmGotoForm( CurForm );
@@ -2445,6 +2383,7 @@ void Arrival( void )
 // *************************************************************************
 // This routine is the event handler for the Retire, Destroyed and Utopia screens.
 // *************************************************************************
+#ifdef PALM_UI
 Boolean RetireDestroyedUtopiaFormHandleEvent( EventPtr eventP, char EndStatus )
 {
     Boolean handled = false;
@@ -2470,33 +2409,44 @@ Boolean RetireDestroyedUtopiaFormHandleEvent( EventPtr eventP, char EndStatus )
 	
 	return handled;
 }
+#endif
+
 
 
 // *************************************************************************
 // This routine is the event handler for the Utopia screen.
 // *************************************************************************
+#ifdef PALM_UI
 Boolean UtopiaFormHandleEvent( EventPtr eventP )
 {
 	return RetireDestroyedUtopiaFormHandleEvent( eventP, MOON );
 }
+#endif
+
 
 
 // *************************************************************************
 // This routine is the event handler for the Destroyed screen.
 // *************************************************************************
+#ifdef PALM_UI
 Boolean DestroyedFormHandleEvent( EventPtr eventP )
 {
 	return RetireDestroyedUtopiaFormHandleEvent( eventP, KILLED );
 }
+#endif
+
 
 
 // *************************************************************************
 // This routine is the event handler for the Retire screen.
 // *************************************************************************
+#ifdef PALM_UI
 Boolean RetireFormHandleEvent( EventPtr eventP )
 {
 	return RetireDestroyedUtopiaFormHandleEvent( eventP, RETIRED );
 }
+#endif
+
 
 
 // *************************************************************************
@@ -2564,6 +2514,7 @@ Boolean AnyEmptySlots( SHIP *ship )
 // *************************************************************************
 // Handling of the New Commander
 // *************************************************************************
+#ifdef PALM_UI
 Boolean NewCommanderFormHandleEvent(EventPtr eventP)
 {
    int  CommanderNameLen;
@@ -2684,10 +2635,13 @@ Boolean NewCommanderFormHandleEvent(EventPtr eventP)
 	
 	return handled;
 }
+#endif
+
 
 // *************************************************************************
 // Handling of the Average Prices form
 // *************************************************************************
+#ifdef PALM_UI
 Boolean AveragePricesFormHandleEvent(EventPtr eventP)
 {
 	int i, d, Amount;
@@ -2792,11 +2746,14 @@ Boolean AveragePricesFormHandleEvent(EventPtr eventP)
 	
 	return handled;
 }
+#endif
+
 
 
 // *************************************************************************
 // Handling of the Execute Warp form
 // *************************************************************************
+#ifdef PALM_UI
 Boolean ExecuteWarpFormHandleEvent(EventPtr eventP)
 {
     Boolean handled = false;
@@ -2919,4 +2876,6 @@ Boolean ExecuteWarpFormHandleEvent(EventPtr eventP)
 	
 	return handled;
 }
+#endif
+
 

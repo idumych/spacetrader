@@ -90,6 +90,7 @@ int OpenQuests( void )
 	return r;
 }
 
+#ifdef PALM_UI
 static void DrawQuestsForm()
 {
     FormPtr frmP;
@@ -239,7 +240,10 @@ static void DrawQuestsForm()
 	if (Line <= 18)
 		DrawChars( "There are no open quests.", 0, Line );
 }
+#endif
 
+
+#ifdef PALM_UI
 Boolean QuestsFormHandleEvent( EventPtr eventP )
 {
     Boolean handled = false;
@@ -277,4 +281,6 @@ Boolean QuestsFormHandleEvent( EventPtr eventP )
 	
 	return handled;
 }
+#endif
+
 
