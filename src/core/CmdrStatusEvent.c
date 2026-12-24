@@ -53,7 +53,7 @@ static void DisplaySkill( int Skill, int AdaptedSkill, FormPtr frmP, long Label 
 // *************************************************************************
 // Show the Commander Status screen
 // *************************************************************************
-static void ShowCommanderStatus( void )
+void ShowCommanderStatus( void )
 {
 	FormPtr frmP;
 	int i;
@@ -120,6 +120,7 @@ static void ShowCommanderStatus( void )
 // *************************************************************************
 // Handling of events on the Commander Status screen
 // *************************************************************************
+#ifdef PALM_UI
 Boolean CommanderStatusFormHandleEvent(EventPtr eventP)
 {
     Boolean handled = false;
@@ -252,4 +253,6 @@ Boolean CommanderStatusFormHandleEvent(EventPtr eventP)
 	
 	return handled;
 }
+#endif
+
 

@@ -29,27 +29,8 @@ private:
 
 }	// namespace
 
-Panel* CreateSystemPanel() { return new PlaceholderPanel("System", SystemInformationString); }
 Panel* CreateShipyardPanel() { return new PlaceholderPanel("Shipyard", ShipYardString); }
 Panel* CreateBankPanel() { return new PlaceholderPanel("Bank", BankString); }
-Panel* CreateCommanderPanel() { return new PlaceholderPanel("Commander", CommanderStatusString); }
-
-// The new commander: the skills the game rolled, accepted as they are
-void
-ShowNewCommander(BWindow* parent)
-{
-	CoreLocker lock(gCoreLock);
-	DeterminePrices(COMMANDER.CurSystem);
-	CurForm = SystemInformationForm;
-	FrmGotoForm(CurForm);
-}
-
-void
-ShowSpecialEvent(BWindow* parent)
-{
-	CoreLocker lock(gCoreLock);
-	SpecialEventAction(SpecialEventNoButton);
-}
 
 void
 ShowPlunder(BWindow* parent)
@@ -57,14 +38,3 @@ ShowPlunder(BWindow* parent)
 	CoreLocker lock(gCoreLock);
 	Travel();
 }
-
-void
-ShowGameOver(BWindow* parent, int formId)
-{
-	CoreLocker lock(gCoreLock);
-	CurForm = MainForm;
-	FrmGotoForm(CurForm);
-}
-
-void ShowSettings(BWindow* parent) {}
-void ShowNewspaper(BWindow* parent) {}

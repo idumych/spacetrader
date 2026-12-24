@@ -79,7 +79,7 @@ static void DrawMercenary( int Index, int y )
 // *************************************************************************
 // Return available crew quarters
 // *************************************************************************
-static char AvailableQuarters( void )
+char AvailableQuarters( void )
 {
 	return Shiptype[Ship.Type].CrewQuarters - (JarekStatus == 1 ? 1 : 0) -
 		 (WildStatus == 1 ? 1 : 0);
@@ -90,7 +90,7 @@ static char AvailableQuarters( void )
 // *************************************************************************
 // Determine which mercenary is for hire in the current system
 // *************************************************************************
-static int GetForHire( void )
+int GetForHire( void )
 {
 	int ForHire = -1;
 	int i;

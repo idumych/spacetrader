@@ -235,7 +235,7 @@ static void SaveHighScores( void )
 // *************************************************************************
 // Handling of endgame: highscore table
 // *************************************************************************
-static void EndOfGame( char EndStatus )
+void EndOfGame( char EndStatus )
 {
 	int i, j;
 	Boolean Scored;

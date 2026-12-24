@@ -200,6 +200,7 @@ MainWindow::_ShowForm(int formId)
 		case SystemInformationForm:
 		case PersonnelRosterForm:
 			_ShowTab(kTabSystem);
+			fPanels[kTabSystem]->ShowSubScreen(formId);
 			break;
 		case BuyCargoForm:
 		case SellCargoForm:

@@ -185,6 +185,15 @@ extern Boolean isNewsEvent(int _eventFlag);
 extern void replaceNewsEvent(int _originalEventFlag, int _replacementEventFlag);
 extern int latestNewsEvent();
 
+// Made public for the front end's System and Commander tabs and game over
+int GetForHire( void );
+char AvailableQuarters( void );
+void ShowCommanderStatus( void );
+void DrawCurrentShipForm( void );
+void DrawQuestsForm( void );
+void DrawSpecialCargoForm( void );
+void EndOfGame( char _EndStatus );
+
 // Merchant
 Boolean SaveGame( int State );
 void GameStart( void );

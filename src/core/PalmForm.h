@@ -30,6 +30,10 @@ void FormSetObjectText(FormPtr form, int index, const char* text);
 // The form of the current screen (FrmGotoForm), for the original code that
 // shows and hides its buttons; NULL before the first FrmGotoForm
 FormPtr ScreenForm(void);
+// Makes `form` the active form for a while, so the original's drawing code
+// can fill in a screen that isn't the current one; returns the one it
+// replaces, to be put back the same way
+FormPtr SwapScreenForm(FormPtr form);
 // Counts FrmGotoForm calls, so the front end can tell that the game moved on
 extern int gFormGeneration;
 

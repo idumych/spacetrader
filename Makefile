@@ -29,7 +29,8 @@ INCLUDES := src/haiku src/core src/core/palm
 # The game itself: Space Trader 1.2.2's C code on a small Palm OS shim
 CORE_SRCS := $(addprefix src/core/,Global.c Math.c Money.c Fuel.c Skill.c ShipPrice.c \
              Bank.c Shipyard.c BuyShipEvent.c Cargo.c Encounter.c Traveler.c \
-             SystemInfoEvent.c SpecialEvent.c QuestEvent.c Merchant.c Draw.c \
+             SystemInfoEvent.c SpecialEvent.c QuestEvent.c CmdrStatusEvent.c ShipEvent.c \
+             OtherEvent.c Merchant.c Draw.c \
              PalmShim.c Resources.c)
 CC       ?= gcc
 CFLAGS   ?= -O2 -g
