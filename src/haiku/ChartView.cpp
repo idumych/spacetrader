@@ -370,7 +370,13 @@ ChartView::_DrawChart(BRect screen)
 	// Names of where you are, what you picked and what's under the pointer
 	BFont font(be_bold_font);
 	SetFont(&font);
-	_DrawName(COMMANDER.CurSystem, screen, Rgb(0xc8, 0xf4, 0xff), false);
+	// Your system's name goes under it when the target is just above
+	bool below = false;
+	if (hasTarget) {
+		BPoint t = _Place(target);
+		below = t.y <= here.y + Px(8) && here.y - t.y < Px(40) && fabsf(t.x - here.x) < Px(90);
+	}
+	_DrawName(COMMANDER.CurSystem, screen, Rgb(0xc8, 0xf4, 0xff), false, below);
 	if (hasTarget)
 		_DrawName(target, screen, Rgb(0xff, 0xd6, 0x8a), true);
 	if (fHover >= 0 && fHover != COMMANDER.CurSystem && (!hasTarget || fHover != target))
@@ -379,7 +385,7 @@ ChartView::_DrawChart(BRect screen)
 
 
 void
-ChartView::_DrawName(int system, BRect screen, rgb_color color, bool beside)
+ChartView::_DrawName(int system, BRect screen, rgb_color color, bool beside, bool below)
 {
 	const char* name = SolarSystemName[SolarSystem[system].NameIndex];
 	BPoint p = _Place(system);
@@ -390,7 +396,15 @@ ChartView::_DrawName(int system, BRect screen, rgb_color color, bool beside)
 	float width = font.StringWidth(name);
 	BRect inside = screen.InsetByCopy(Px(6), Px(4));
 	float x, y;
-	if (beside && p.x + Px(16) + width < inside.right) {
+	// Beside the target, on the side away from your own system
+	BPoint here = _Place(COMMANDER.CurSystem);
+	bool hereRight = here.x > p.x && here.x - p.x < Px(26) + width
+		&& fabsf(here.y - p.y) < Px(14);
+	bool hereLeft = here.x < p.x && p.x - here.x < Px(26) + width
+		&& fabsf(here.y - p.y) < Px(14);
+	if (beside && hereRight && hereLeft)
+		below = true, beside = false;
+	if (beside && !hereRight && (p.x + Px(16) + width < inside.right || hereLeft)) {
 		x = p.x + Px(16);
 		y = p.y + fh.ascent / 2 - 1;
 	} else if (beside) {
@@ -399,7 +413,7 @@ ChartView::_DrawName(int system, BRect screen, rgb_color color, bool beside)
 	} else {
 		x = p.x - width / 2;
 		y = p.y - Px(13);
-		if (y - fh.ascent < inside.top)
+		if (below || y - fh.ascent < inside.top)
 			y = p.y + Px(13) + fh.ascent;
 	}
 	x = std::min(std::max(x, inside.left), inside.right - width);

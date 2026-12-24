@@ -22,7 +22,8 @@ private:
 			BPoint		_Place(int system) const;
 			int			_SystemAt(BPoint where) const;
 			void		_DrawChart(BRect screen);
-			void		_DrawName(int system, BRect screen, rgb_color color, bool beside);
+			void		_DrawName(int system, BRect screen, rgb_color color, bool beside,
+							bool below = false);
 
 			int			fHover;
 };
