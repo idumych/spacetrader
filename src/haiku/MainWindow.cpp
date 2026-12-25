@@ -14,13 +14,17 @@
 #include <CardLayout.h>
 #include <File.h>
 #include <LayoutBuilder.h>
+#include <LayoutUtils.h>
 #include <MenuBar.h>
 #include <MenuItem.h>
 #include <Roster.h>
+#include <Screen.h>
+#include <ScrollBar.h>
 #include <String.h>
 
 #include <stdio.h>
 
+#include <algorithm>
 #include <string>
 
 #include "ChartView.h"
@@ -129,9 +133,145 @@ StatusStrip::UpdateFromGame()
 }
 
 
+// What the window shows, at its comfortable size or bigger; a smaller
+// window (a small screen, a large font) scrolls it instead of squeezing it
+class ScrollPort : public BView {
+public:
+	ScrollPort(BView* target)
+		:
+		BView("scroll port", B_FRAME_EVENTS),
+		fTarget(target)
+	{
+		SetViewColor(0x12, 0x1b, 0x30);
+		fViewport = new BView(BRect(0, 0, 10, 10), "viewport", B_FOLLOW_NONE, 0);
+		fViewport->SetViewColor(ViewColor());
+		AddChild(fViewport);
+		fTarget->SetResizingMode(B_FOLLOW_NONE);
+		fViewport->AddChild(fTarget);
+		fHorizontal = new BScrollBar(BRect(0, 0, 10, B_H_SCROLL_BAR_HEIGHT), "horizontal",
+			fViewport, 0, 0, B_HORIZONTAL);
+		fVertical = new BScrollBar(BRect(0, 0, B_V_SCROLL_BAR_WIDTH, 10), "vertical",
+			fViewport, 0, 0, B_VERTICAL);
+		fHorizontal->SetResizingMode(B_FOLLOW_NONE);
+		fVertical->SetResizingMode(B_FOLLOW_NONE);
+		AddChild(fHorizontal);
+		AddChild(fVertical);
+	}
+
+	virtual BSize MinSize()
+	{
+		// Small enough for an 800x600 screen at a 12 pt font
+		return BLayoutUtils::ComposeSize(ExplicitMinSize(),
+			BSize(Skin::Px(600), Skin::Px(400)));
+	}
+
+	virtual BSize PreferredSize()
+	{
+		return BLayoutUtils::ComposeSize(ExplicitPreferredSize(), fTarget->MinSize());
+	}
+
+	virtual BSize MaxSize()
+	{
+		return BLayoutUtils::ComposeSize(ExplicitMaxSize(),
+			BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
+	}
+
+	virtual void FrameResized(float width, float height)
+	{
+		BView::FrameResized(width, height);
+		_Arrange();
+	}
+
+	virtual void DoLayout()
+	{
+		_Arrange();
+	}
+
+	// The mouse wheel over any part of the window scrolls it, when it
+	// scrolls; whether it did
+	bool ScrollWheel(BMessage* message)
+	{
+		float dx = message->GetFloat("be:wheel_delta_x", 0);
+		float dy = message->GetFloat("be:wheel_delta_y", 0);
+		BScrollBar* bar = !fVertical->IsHidden() ? fVertical
+			: !fHorizontal->IsHidden() ? fHorizontal : NULL;
+		if (bar == NULL)
+			return false;
+		float delta = bar == fVertical || dx == 0 ? dy : dx;
+		bar->SetValue(bar->Value() + delta * Skin::Px(40));
+		return true;
+	}
+
+private:
+	void _Arrange()
+	{
+		BRect bounds = Bounds();
+		BSize min = fTarget->MinSize();
+		float barWidth = B_V_SCROLL_BAR_WIDTH;
+		float barHeight = B_H_SCROLL_BAR_HEIGHT;
+		// Scroll bars only when the content doesn't fit; one takes room the
+		// other may then need
+		bool vertical = bounds.Height() < min.height;
+		// The content gives up the vertical scroll bar's width rather than
+		// get a horizontal scroll bar for it
+		bool horizontal = bounds.Width() < min.width;
+		if (horizontal && !vertical)
+			vertical = bounds.Height() - barHeight - 1 < min.height;
+
+		BRect port = bounds;
+		if (vertical)
+			port.right -= barWidth + 1;
+		if (horizontal)
+			port.bottom -= barHeight + 1;
+		fViewport->MoveTo(port.LeftTop());
+		fViewport->ResizeTo(port.Width(), port.Height());
+
+		float width = horizontal ? min.width : port.Width();
+		float height = std::max(port.Height(), min.height);
+		fTarget->MoveTo(0, 0);
+		fTarget->ResizeTo(width, height);
+		fTarget->Layout(true);
+
+		_ShowBar(fHorizontal, horizontal);
+		_ShowBar(fVertical, vertical);
+		if (horizontal) {
+			fHorizontal->MoveTo(port.left, port.bottom + 1);
+			fHorizontal->ResizeTo(port.Width(), barHeight);
+		}
+		if (vertical) {
+			fVertical->MoveTo(port.right + 1, port.top);
+			fVertical->ResizeTo(barWidth, port.Height());
+		}
+		_SetRange(fHorizontal, width - port.Width(), port.Width());
+		_SetRange(fVertical, height - port.Height(), port.Height());
+	}
+
+	static void _ShowBar(BScrollBar* bar, bool show)
+	{
+		if (show && bar->IsHidden())
+			bar->Show();
+		else if (!show && !bar->IsHidden())
+			bar->Hide();
+	}
+
+	static void _SetRange(BScrollBar* bar, float range, float page)
+	{
+		range = std::max(0.0f, range);
+		bar->SetRange(0, range);
+		bar->SetProportion(range > 0 ? page / (page + range) : 1);
+		bar->SetSteps(Skin::Px(20), std::max(Skin::Px(20), page - Skin::Px(20)));
+	}
+
+	BView*		fViewport;
+	BView*		fTarget;
+	BScrollBar*	fHorizontal;
+	BScrollBar*	fVertical;
+};
+
+
 MainWindow::MainWindow(BRect frame)
 	:
-	BWindow(frame, "Space Trader", B_TITLED_WINDOW,
+	BWindow(frame.IsValid() ? frame : BRect(8, 32, 808, 632), "Space Trader", B_TITLED_WINDOW,
 		B_ASYNCHRONOUS_CONTROLS | B_AUTO_UPDATE_SIZE_LIMITS | B_QUIT_ON_WINDOW_CLOSE),
 	fEncounter(NULL)
 {
@@ -171,14 +311,28 @@ MainWindow::MainWindow(BRect frame)
 	BSize min = game->GetLayout()->MinSize();
 	game->SetExplicitMinSize(BSize(std::max(min.width, Px(960)), std::max(min.height, Px(640))));
 
+	BView* screens = new BView("screens", 0);
+	screens->SetViewColor(0x12, 0x1b, 0x30);
+	fCards = new BCardLayout();
+	screens->SetLayout(fCards);
+	fCards->AddView(new WelcomeView());
+	fCards->AddView(game);
+	fCards->SetVisibleItem((int32)0);
+
 	BLayoutBuilder::Group<>(this, B_VERTICAL, 0)
 		.Add(KeyMenuBar())
-		.AddCards()
-			.GetLayout(&fCards)
-			.Add(new WelcomeView())
-			.Add(game)
-		.End();
-	fCards->SetVisibleItem((int32)0);
+		.Add(fPort = new ScrollPort(screens));
+
+	if (!frame.IsValid()) {
+		// The first time: the comfortable size, as much of it as the screen
+		// has room for, by the screen's top left corner
+		BRect screen = BScreen(this).Frame();
+		BSize size = screens->MinSize();
+		size.height += KeyMenuBar()->MinSize().height + 1;
+		MoveTo(8, 32);
+		ResizeTo(std::min(size.width, screen.Width() - 8 - 10),
+			std::min(size.height, screen.Height() - 32 - 10));
+	}
 }
 
 
@@ -535,6 +689,8 @@ MainWindow::DispatchMessage(BMessage* message, BHandler* target)
 				BMessenger(over).SendMessage(&activate);
 				return;
 			}
+			if (message->what == B_MOUSE_WHEEL_CHANGED && fPort->ScrollWheel(message))
+				return;
 			break;
 	}
 	BWindow::DispatchMessage(message, target);

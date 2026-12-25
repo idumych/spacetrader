@@ -35,4 +35,8 @@ public:
 	virtual			~OverWindow() {}
 };
 
+// Puts `window` over `parent`: centred across it, a little below its top,
+// and moved up and left as far as needed to stay on the screen
+void PlaceOverWindow(BWindow* window, BWindow* parent);
+
 #endif
