@@ -28,6 +28,7 @@ private:
 			void		_ShowTab(int tab);
 			void		_UpdateStatus();
 			void		_MenuCommand(uint32 what);
+			void		_ShowAbout();
 			BWindow*	_OpenOverWindow() const;
 
 			BCardLayout*	fCards;

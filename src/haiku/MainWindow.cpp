@@ -1,14 +1,25 @@
 #include "MainWindow.h"
 
 #include <Alert.h>
-#ifdef APP_VOS
-#include <AboutWindow.h>
+#if defined(APP_VOS) || defined(__HAIKU__)
+#	define HAVE_ABOUT_WINDOW 1
+#	if defined(APP_VOS) || __has_include(<AboutWindow.h>)
+#		include <AboutWindow.h>
+#	else
+#		include <private/interface/AboutWindow.h>
+#	endif
 #endif
+#include <AppFileInfo.h>
 #include <Application.h>
 #include <CardLayout.h>
+#include <File.h>
 #include <LayoutBuilder.h>
 #include <MenuBar.h>
 #include <MenuItem.h>
+#include <Roster.h>
+#include <String.h>
+
+#include <stdio.h>
 
 #include <string>
 
@@ -187,7 +198,12 @@ MainWindow::_BuildMenu()
 	game->AddSeparatorItem();
 	game->AddItem(new BMenuItem("Settings" B_UTF8_ELLIPSIS, new BMessage(kMsgSettings), ','));
 	game->AddSeparatorItem();
+#ifdef HAVE_ABOUT_WINDOW
+	game->AddItem(new BMenuItem("About Space Trader" B_UTF8_ELLIPSIS,
+		new BMessage(B_ABOUT_REQUESTED)));
+#else
 	game->AddItem(new BMenuItem("About Space Trader", new BMessage(B_ABOUT_REQUESTED)));
+#endif
 	game->AddItem(new BMenuItem("Quit", new BMessage(B_QUIT_REQUESTED), 'Q'));
 	bar->AddItem(game);
 
@@ -428,36 +444,66 @@ MainWindow::MessageReceived(BMessage* message)
 			break;
 		}
 		case B_ABOUT_REQUESTED:
-		{
-#ifdef APP_VOS
-			// V\OS's own about window, with the icon and the version
-			BAboutWindow* window = new BAboutWindow("Space Trader",
-				"application/x-vnd.idumych-SpaceTrader");
-			window->AddDescription("Trade, fight and fly your way to a fortune among "
-				"120 star systems. A port of Space Trader 1.2.2 for Palm OS by Pieter "
-				"Spronck, with code by Sam Anderson and Samuel Goldstein, and new "
-				"artwork.");
-			const char* extra[] = { "2000-2002 Pieter Spronck (Space Trader for Palm OS)",
-				NULL };
-			window->AddCopyright(2026, "Ian Dumych", extra);
-			window->AddExtraInfo("Distributed under the GNU General Public License, "
-				"version 2 or later.");
-			window->Show();
+			_ShowAbout();
 			break;
-#endif
-			BAlert* about = new BAlert("About Space Trader",
-				"Space Trader\n\n"
-				"A port of Space Trader 1.2.2 for Palm OS by Pieter Spronck, "
-				"with code by Sam Anderson and Samuel Goldstein.\n\n"
-				"Renku OS port: Ian Dumych, with new artwork.\n\n"
-				"Distributed under the GNU General Public License, version 2 or later.",
-				"OK");
-			about->Go(NULL);
-			break;
-		}
 		default:
 			BWindow::MessageReceived(message);
 	}
+}
+
+
+// The version in the app's resources, as "0.1.0"; empty if it can't be read
+static BString
+AppVersion()
+{
+	app_info info;
+	BFile file;
+	BAppFileInfo appFileInfo;
+	version_info version;
+	char text[64] = "";
+	if (be_app->GetAppInfo(&info) == B_OK && file.SetTo(&info.ref, B_READ_ONLY) == B_OK
+		&& appFileInfo.SetTo(&file) == B_OK
+		&& appFileInfo.GetVersionInfo(&version, B_APP_VERSION_KIND) == B_OK)
+		snprintf(text, sizeof(text), "%u.%u.%u", (unsigned)version.major,
+			(unsigned)version.middle, (unsigned)version.minor);
+	return BString(text);
+}
+
+
+void
+MainWindow::_ShowAbout()
+{
+	BString version = AppVersion();
+#ifdef HAVE_ABOUT_WINDOW
+	// The system's about window, with the app's icon
+	BAboutWindow* window = new BAboutWindow("Space Trader",
+		"application/x-vnd.idumych-SpaceTrader");
+	// All three parts of the version, as the release is called
+	if (version != "")
+		window->SetVersion(BString("Version ").Append(version).String());
+	window->AddDescription("Trade, fight and fly your way to a fortune among "
+		"120 star systems. A port of Space Trader 1.2.2 for Palm OS by Pieter "
+		"Spronck, with code by Sam Anderson and Samuel Goldstein, and new "
+		"artwork.");
+	const char* extra[] = { "2000-2002 Pieter Spronck (Space Trader for Palm OS)",
+		NULL };
+	window->AddCopyright(2026, "Ian Dumych", extra);
+	window->AddExtraInfo("Distributed under the GNU General Public License, "
+		"version 2 or later.");
+	window->Show();
+#else
+	// No about window here: an alert, with the version and the copyrights
+	BString text("Space Trader");
+	if (version != "")
+		text << " " << version;
+	text << "\n\nA port of Space Trader 1.2.2 for Palm OS by Pieter Spronck, "
+		"with code by Sam Anderson and Samuel Goldstein, and new artwork.\n\n"
+		"Copyright \u00a9 2000-2002 Pieter Spronck (Space Trader for Palm OS)\n"
+		"Copyright \u00a9 2026 Ian Dumych\n\n"
+		"Distributed under the GNU General Public License, version 2 or later.";
+	BAlert* about = new BAlert("About Space Trader", text.String(), "OK");
+	about->Go(NULL);
+#endif
 }
 
 
