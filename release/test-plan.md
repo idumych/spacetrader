@@ -21,13 +21,17 @@ A fresh start shows the welcome screen in the "Space Trader" window, with a
 ## Feature checks
 ### new-game
 Steps: fresh state; start the app; click "New game". In the "New commander"
-window, select the "Name:" field, type `Test{p}` and click "OK". Wait 2 s,
+window, select the "Name" field and type `Test{p}`; spend all 16 skill points
+(click + four times beside each of Pilot, Fighter, Trader and Engineer: OK
+refuses with points left), then click "OK" (OCR can't read the white label on
+the green key: click it by its position, below and right of "Engineer"). Wait 2 s,
 screenshot the "Space Trader" window; `ocr-find.sh --text` of the shot
 `> {p}-new-game.txt`.
-PASS when: OCR reads `Docked at` (the location display under the chart, which
-shows only in a running game), and the shot shows the galactic chart and the
+PASS when: the New commander window is gone, OCR reads `Docked at` (the
+location display under the chart; a default game sits behind the New commander
+window, so `Docked at` alone doesn't prove the new game started), and the shot shows the galactic chart and the
 System, Market, Shipyard, Bank and Commander buttons, with `Test{p}` on the
-commander button.
+commander button, in full.
 
 ### saved-game
 Steps: quit; fresh state; copy the fixture's `Current game` into the settings
@@ -39,8 +43,9 @@ the fixture's game has one at the start system), and the shot shows Shelby on
 the commander button and 85000 on the credits display.
 
 ### encounter (recorded, not gated)
-Steps: quit; copy a save made with `make-save <dir> 0 4242 destroyed`; start
+Steps: quit; copy a save made with `make-save <dir> 0 4242 pirate`; start
 the app.
-PASS when: the "Encounter" window opens with both ships drawn, the pirate
-inside its shield, and Attack, Flee and Surrender buttons; clicking Attack
-shows the laser and then the game-over screen.
+PASS when: the "Encounter" window opens with both ships drawn and Attack, Flee
+and Surrender buttons; clicking Attack shows the laser, the pirate exploding and
+then the Bounty alert. (The `destroyed` save's Flea has no weapons: Attack there
+only says "You can't attack without weapons!".)
