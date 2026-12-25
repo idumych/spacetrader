@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "EncounterView.h"
+#include "Hooks.h"
 #include "Messages.h"
 #include "Skin.h"
 #include "Game.h"
@@ -379,10 +380,8 @@ EncounterWindow::EncounterWindow(BWindow* parent)
 
 	BSize size = GetLayout()->PreferredSize();
 	ResizeTo(size.width, size.height);
-	if (parent != NULL) {
-		BRect frame = parent->Frame();
-		MoveTo(frame.left + (frame.Width() - Bounds().Width()) / 2, frame.top + 60);
-	}
+	if (parent != NULL)
+		PlaceOverWindow(this, parent);
 }
 
 

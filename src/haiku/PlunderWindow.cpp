@@ -141,10 +141,9 @@ PlunderWindow::PlunderWindow(BWindow* parent)
 	}
 
 	if (parent != NULL) {
-		BRect frame = parent->Frame();
 		BSize size = GetLayout()->PreferredSize();
 		ResizeTo(size.width, size.height);
-		MoveTo(frame.left + (frame.Width() - Bounds().Width()) / 2, frame.top + 60);
+		PlaceOverWindow(this, parent);
 	} else
 		CenterOnScreen();
 }

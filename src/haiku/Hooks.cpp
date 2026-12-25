@@ -7,10 +7,12 @@
 #include <FindDirectory.h>
 #include <LayoutBuilder.h>
 #include <Path.h>
+#include <Screen.h>
 #include <ScrollView.h>
 #include <TextView.h>
 #include <Window.h>
 
+#include <algorithm>
 #include <string>
 
 #include "DumpCargoDialog.h"
@@ -179,4 +181,22 @@ ui_shot(Boolean commanderFires, int outcome, long shieldDamage, long hullDamage)
 {
 	if (gEncounterView != NULL)
 		gEncounterView->PlayShot(commanderFires, outcome, shieldDamage, hullDamage);
+}
+
+
+void
+PlaceOverWindow(BWindow* window, BWindow* parent)
+{
+	BRect frame = parent->Frame();
+	BRect bounds = window->Bounds();
+	float left = frame.left + (frame.Width() - bounds.Width()) / 2;
+	float top = frame.top + 60;
+	// The window's border and tab (about the same as the parent's) stay on
+	// the screen too
+	BRect screen = BScreen(parent).Frame();
+	float border = frame.left - parent->DecoratorFrame().left;
+	float tab = frame.top - parent->DecoratorFrame().top;
+	left = std::max(screen.left + border, std::min(left, screen.right - border - bounds.Width()));
+	top = std::max(screen.top + tab, std::min(top, screen.bottom - border - bounds.Height()));
+	window->MoveTo(left, top);
 }

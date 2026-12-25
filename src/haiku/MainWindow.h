@@ -9,6 +9,7 @@
 class BCardLayout;
 class ChartView;
 class EncounterWindow;
+class ScrollPort;
 class StatusStrip;
 class TargetView;
 namespace Skin { class SelectorView; }
@@ -28,6 +29,7 @@ private:
 			void		_ShowTab(int tab);
 			void		_UpdateStatus();
 			void		_MenuCommand(uint32 what);
+			void		_ShowAbout();
 			BWindow*	_OpenOverWindow() const;
 
 			BCardLayout*	fCards;
@@ -36,6 +38,7 @@ private:
 			Skin::SelectorView*	fTabs;
 			Panel*		fPanels[kTabCount];
 			StatusStrip*	fStatus;
+			ScrollPort*	fPort;
 			EncounterWindow*	fEncounter;
 };
 
