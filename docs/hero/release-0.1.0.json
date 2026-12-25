@@ -1,0 +1,14 @@
+{
+  "name": "Space Trader 0.1.0",
+  "title": ["Trade, fight,", "fly the galaxy."],
+  "subtitle": ["Pieter Spronck's Palm OS game, with a new", "native BeAPI console and all-new art."],
+  "chips": [["Renku OS", "hpkg"], ["V\\OS", "deb"], ["Linux", "AppImage"]],
+  "footer": "x86_64 and arm64  ·  120 systems  ·  First release",
+  "style": "beos",
+  "cards": [
+    {"path": "../screenshots/linux-system.png", "caption": "System · Linux"},
+    {"path": "../screenshots/renku-main-market.png", "caption": "Market · Renku OS"},
+    {"path": "../screenshots/renku-police.png", "caption": "Police encounter"},
+    {"path": "../screenshots/renku-explosion.png", "caption": "Pirate down"}
+  ]
+}
