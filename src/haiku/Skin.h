@@ -383,8 +383,14 @@ public:
 	virtual	BSize		MinSize();
 	virtual	BSize		MaxSize();
 	virtual	BSize		PreferredSize();
+	virtual	void		FrameResized(float width, float height);
 			void		SetText(const char* text);
 private:
+			// The font the name fits in at `width` (smaller for a long
+			// name), and whether even the smallest needs it cut short
+			bool		_Fit(float width, BFont* font);
+			void		_UpdateToolTip();
+
 			std::string	fText;
 };
 

@@ -1938,13 +1938,20 @@ HologramView::Draw(BRect updateRect)
 
 PlateView::PlateView(const char* name)
 	:
-	BView(name, B_WILL_DRAW | B_FULL_UPDATE_ON_RESIZE)
+	BView(name, B_WILL_DRAW | B_FULL_UPDATE_ON_RESIZE | B_FRAME_EVENTS)
 {
 	SetViewColor(B_TRANSPARENT_COLOR);
 	BFont font(be_bold_font);
 	font.SetSize(be_plain_font->Size() * 14 / 12);
 	SetFont(&font);
 }
+
+
+// Room round the name for the plate's edges
+static const float kPlatePadding = 30;
+// The plate is at most this wide when space is short: wide enough for the
+// longest name the game takes (20 letters) in the smallest font
+static const float kPlateMaxMinWidth = 172;
 
 
 BSize
@@ -1955,7 +1962,7 @@ PlateView::PreferredSize()
 	font_height fh;
 	font.GetHeight(&fh);
 	float width = std::max(font.StringWidth(fText.c_str()), Px(40));
-	return BSize(ceilf(width + Px(30)), ceilf(fh.ascent + fh.descent + Px(8)));
+	return BSize(ceilf(width + Px(kPlatePadding)), ceilf(fh.ascent + fh.descent + Px(8)));
 }
 
 
@@ -1969,9 +1976,43 @@ PlateView::MaxSize()
 BSize
 PlateView::MinSize()
 {
+	// The whole name in the plate's font, unless that takes more room than
+	// a long name gets: then a smaller font
 	BSize size = PreferredSize();
-	size.width = Px(70);
+	size.width = std::min(size.width, ceilf(Px(kPlateMaxMinWidth)));
 	return size;
+}
+
+
+bool
+PlateView::_Fit(float width, BFont* font)
+{
+	GetFont(font);
+	float room = width - Px(kPlatePadding);
+	float smallest = be_plain_font->Size() * 11 / 12;
+	while (font->StringWidth(fText.c_str()) > room && font->Size() > smallest)
+		font->SetSize(std::max(smallest, font->Size() - 0.5f));
+	return font->StringWidth(fText.c_str()) > room;
+}
+
+
+void
+PlateView::_UpdateToolTip()
+{
+	BFont font;
+	// Cut short: the full name in a tooltip
+	if (_Fit(std::min(Bounds().Width(), PreferredSize().width), &font))
+		SetToolTip(fText.c_str());
+	else
+		SetToolTip((const char*)NULL);
+}
+
+
+void
+PlateView::FrameResized(float width, float height)
+{
+	BView::FrameResized(width, height);
+	_UpdateToolTip();
 }
 
 
@@ -1983,6 +2024,7 @@ PlateView::SetText(const char* text)
 	fText = text;
 	InvalidateLayout();
 	Invalidate();
+	_UpdateToolTip();
 }
 
 
@@ -1996,7 +2038,12 @@ PlateView::Draw(BRect updateRect)
 	if (bounds.Width() > preferred.width)
 		bounds.right = bounds.left + preferred.width;
 	bounds.bottom -= 1;
+	BFont font;
+	_Fit(bounds.Width(), &font);
+	PushState();
+	SetFont(&font, B_FONT_SIZE);
 	DrawPlate(this, bounds, fText.c_str());
+	PopState();
 }
 
 
